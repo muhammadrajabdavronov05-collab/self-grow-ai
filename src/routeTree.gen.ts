@@ -13,6 +13,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedReportAssignmentIdRouteImport } from './routes/_authenticated/report.$assignmentId'
 import { Route as AuthenticatedAssessmentAssignmentIdRouteImport } from './routes/_authenticated/assessment.$assignmentId'
 
 const AuthRoute = AuthRouteImport.update({
@@ -34,6 +35,12 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedReportAssignmentIdRoute =
+  AuthenticatedReportAssignmentIdRouteImport.update({
+    id: '/report/$assignmentId',
+    path: '/report/$assignmentId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAssessmentAssignmentIdRoute =
   AuthenticatedAssessmentAssignmentIdRouteImport.update({
     id: '/assessment/$assignmentId',
@@ -46,12 +53,14 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/assessment/$assignmentId': typeof AuthenticatedAssessmentAssignmentIdRoute
+  '/report/$assignmentId': typeof AuthenticatedReportAssignmentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/assessment/$assignmentId': typeof AuthenticatedAssessmentAssignmentIdRoute
+  '/report/$assignmentId': typeof AuthenticatedReportAssignmentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -60,12 +69,23 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/assessment/$assignmentId': typeof AuthenticatedAssessmentAssignmentIdRoute
+  '/_authenticated/report/$assignmentId': typeof AuthenticatedReportAssignmentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/dashboard' | '/assessment/$assignmentId'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/dashboard'
+    | '/assessment/$assignmentId'
+    | '/report/$assignmentId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/dashboard' | '/assessment/$assignmentId'
+  to:
+    | '/'
+    | '/auth'
+    | '/dashboard'
+    | '/assessment/$assignmentId'
+    | '/report/$assignmentId'
   id:
     | '__root__'
     | '/'
@@ -73,6 +93,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/dashboard'
     | '/_authenticated/assessment/$assignmentId'
+    | '/_authenticated/report/$assignmentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -111,6 +132,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/report/$assignmentId': {
+      id: '/_authenticated/report/$assignmentId'
+      path: '/report/$assignmentId'
+      fullPath: '/report/$assignmentId'
+      preLoaderRoute: typeof AuthenticatedReportAssignmentIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/assessment/$assignmentId': {
       id: '/_authenticated/assessment/$assignmentId'
       path: '/assessment/$assignmentId'
@@ -124,12 +152,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedAssessmentAssignmentIdRoute: typeof AuthenticatedAssessmentAssignmentIdRoute
+  AuthenticatedReportAssignmentIdRoute: typeof AuthenticatedReportAssignmentIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedAssessmentAssignmentIdRoute:
     AuthenticatedAssessmentAssignmentIdRoute,
+  AuthenticatedReportAssignmentIdRoute: AuthenticatedReportAssignmentIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
