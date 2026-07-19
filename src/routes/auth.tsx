@@ -35,6 +35,13 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
+        // Pre-validate admin code on the client for immediate feedback;
+        // the server still enforces this in promoteToAdmin.
+        const wantsAdmin = adminCode.trim().length > 0;
+        if (wantsAdmin && adminCode !== "Hello") {
+          throw new Error("Invalid administrator code.");
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -44,15 +51,32 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        if (adminCode.trim() && data.session) {
+
+        // If email confirmation is on, signUp returns no session. Try to
+        // sign the user in so we can promote and redirect to the dashboard.
+        let session = data.session;
+        if (!session) {
+          const { data: signIn, error: signInErr } =
+            await supabase.auth.signInWithPassword({ email, password });
+          if (signInErr) {
+            toast.success("Account created successfully. Please sign in.");
+            setMode("signin");
+            setPassword("");
+            setAdminCode("");
+            return;
+          }
+          session = signIn.session;
+        }
+
+        if (wantsAdmin && session) {
           try {
-            await promote({ data: { code: adminCode.trim() } });
+            await promote({ data: { code: adminCode } });
             toast.success("Admin access granted.");
           } catch (err: any) {
-            toast.error(err?.message ?? "Admin code rejected.");
+            toast.error(err?.message ?? "Invalid administrator code.");
           }
         }
-        toast.success("Account created.");
+        toast.success("Account created successfully.");
         navigate({ to: "/dashboard" });
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
