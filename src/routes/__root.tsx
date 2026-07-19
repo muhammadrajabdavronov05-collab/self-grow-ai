@@ -81,10 +81,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Insight — AI Behavioral Assessment Platform" },
       { name: "description", content: "Personalized AI behavioral assessments and psychological reports, delivered by invitation." },
-      { property: "og:title", content: "Insight — AI Behavioral Assessment" },
-      { property: "og:description", content: "Personalized AI behavioral assessments and psychological reports." },
+      { property: "og:title", content: "Insight — AI Behavioral Assessment Platform" },
+      { property: "og:description", content: "Personalized AI behavioral assessments and psychological reports, delivered by invitation." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Insight — AI Behavioral Assessment Platform" },
+      { name: "twitter:description", content: "Personalized AI behavioral assessments and psychological reports, delivered by invitation." },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/445b9946-3db4-4b05-b86a-660bd4e1a7c0" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/445b9946-3db4-4b05-b86a-660bd4e1a7c0" },
     ],
     links: [
       {
