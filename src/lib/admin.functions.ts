@@ -104,10 +104,139 @@ export const listAllAssignments = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("assignments")
-      .select("id, token, status, created_at, completed_at, expires_at, questionnaire_id, assigned_user_id, questionnaires(title), profiles!assignments_assigned_user_id_fkey(email,full_name)")
+      .select("id, token, status, created_at, completed_at, expires_at, questionnaire_id, assigned_user_id, questionnaires(title)")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return { assignments: data };
+    // Attach profiles manually (assigned_user_id refs auth.users, not profiles)
+    const userIds = Array.from(new Set((data ?? []).map((a: any) => a.assigned_user_id)));
+    const { data: profiles } = await supabaseAdmin
+      .from("profiles")
+      .select("id, email, full_name")
+      .in("id", userIds.length ? userIds : ["00000000-0000-0000-0000-000000000000"]);
+    const pmap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    const enriched = (data ?? []).map((a: any) => ({ ...a, profile: pmap.get(a.assigned_user_id) ?? null }));
+    return { assignments: enriched };
+  });
+
+// -------- Question & Questionnaire CRUD --------
+
+export const listQuestions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: questions }, { data: categories }] = await Promise.all([
+      supabaseAdmin.from("questions").select("*, question_categories(name)").order("sort_order"),
+      supabaseAdmin.from("question_categories").select("*").order("sort_order"),
+    ]);
+    return { questions: questions ?? [], categories: categories ?? [] };
+  });
+
+export const upsertQuestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    id?: string;
+    prompt: string;
+    type: string;
+    category_id?: string | null;
+    options?: any;
+    sort_order?: number;
+    enabled?: boolean;
+  }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const payload: any = {
+      prompt: data.prompt,
+      type: data.type,
+      category_id: data.category_id ?? null,
+      options: data.options ?? {},
+      sort_order: data.sort_order ?? 0,
+      enabled: data.enabled ?? true,
+    };
+    if (data.id) payload.id = data.id;
+    const { data: row, error } = await supabaseAdmin
+      .from("questions")
+      .upsert(payload)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { question: row };
+  });
+
+export const deleteQuestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("questions").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const upsertCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id?: string; name: string; description?: string; sort_order?: number }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const payload: any = {
+      name: data.name,
+      description: data.description ?? null,
+      sort_order: data.sort_order ?? 0,
+    };
+    if (data.id) payload.id = data.id;
+    const { data: row, error } = await supabaseAdmin.from("question_categories").upsert(payload).select().single();
+    if (error) throw new Error(error.message);
+    return { category: row };
+  });
+
+export const listQuestionnaires = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("questionnaires")
+      .select("*, questionnaire_questions(count)")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return { questionnaires: data ?? [] };
+  });
+
+export const createQuestionnaire = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { title: string; description?: string; questionIds: string[] }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: q, error } = await supabaseAdmin
+      .from("questionnaires")
+      .insert({ title: data.title, description: data.description ?? null, created_by: context.userId })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    if (data.questionIds.length) {
+      const rows = data.questionIds.map((qid, i) => ({
+        questionnaire_id: q.id,
+        question_id: qid,
+        sort_order: i,
+      }));
+      const { error: linkErr } = await supabaseAdmin.from("questionnaire_questions").insert(rows);
+      if (linkErr) throw new Error(linkErr.message);
+    }
+    return { questionnaire: q };
+  });
+
+export const deleteAssignment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("assignments").delete().eq("id", data.id);
+    return { ok: true };
   });
 
 export const adminStats = createServerFn({ method: "GET" })
