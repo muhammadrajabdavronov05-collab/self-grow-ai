@@ -1,24 +1,63 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-8 rounded-lg bg-primary" />
+          <span className="text-lg font-semibold tracking-tight">Insight</span>
+        </div>
+        <nav className="flex items-center gap-3">
+          <Link to="/auth">
+            <Button variant="ghost">Sign in</Button>
+          </Link>
+          <Link to="/auth" search={{ mode: "signup" } as any}>
+            <Button>Create account</Button>
+          </Link>
+        </nav>
+      </header>
+
+      <main className="mx-auto max-w-4xl px-6 py-24 text-center">
+        <p className="mb-4 text-sm font-medium text-muted-foreground">
+          Personalized AI behavioral assessments
+        </p>
+        <h1 className="text-balance text-5xl font-semibold tracking-tight md:text-6xl">
+          Understand yourself, deeply.
+        </h1>
+        <p className="mx-auto mt-6 max-w-2xl text-balance text-lg text-muted-foreground">
+          Insight delivers invitation-only behavioral assessments analyzed by AI.
+          Receive a comprehensive personality report with strengths, blind spots,
+          and a 30-day improvement plan tailored to you.
+        </p>
+        <div className="mt-10 flex items-center justify-center gap-3">
+          <Link to="/auth">
+            <Button size="lg">Get started</Button>
+          </Link>
+        </div>
+        <p className="mt-6 text-xs text-muted-foreground">
+          Have an invitation link? Sign in and open it to begin.
+        </p>
+      </main>
+
+      <section className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-6 pb-24 md:grid-cols-3">
+        {[
+          { t: "Invitation-only", d: "Every assessment is created by an administrator for one specific person." },
+          { t: "AI-generated report", d: "A detailed personality analysis with scores, patterns, and a growth plan." },
+          { t: "Yours to keep", d: "Download a beautifully formatted PDF report of every completed assessment." },
+        ].map((f) => (
+          <div key={f.t} className="rounded-xl border border-border bg-card p-6">
+            <h3 className="font-medium">{f.t}</h3>
+            <p className="mt-2 text-sm text-muted-foreground">{f.d}</p>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }
