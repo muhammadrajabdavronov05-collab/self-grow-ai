@@ -53,10 +53,16 @@ function formatAnswer(q: any, a: any): string {
 export async function generateReportInternal(assignmentId: string) {
   const { data: assign, error } = await supabaseAdmin
     .from("assignments")
-    .select("id, assigned_user_id, questionnaire_id, profiles!assignments_assigned_user_id_fkey(full_name,email), questionnaires(title)")
+    .select("id, assigned_user_id, questionnaire_id, questionnaires(title)")
     .eq("id", assignmentId)
     .single();
   if (error) throw new Error(error.message);
+
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("full_name, email")
+    .eq("id", (assign as any).assigned_user_id)
+    .maybeSingle();
 
   const { data: qq } = await supabaseAdmin
     .from("questionnaire_questions")
@@ -79,7 +85,6 @@ export async function generateReportInternal(assignmentId: string) {
     lines.push(`${i + 1}. [${cat} / ${q.type}] ${q.prompt}\n   Answer: ${ans}`);
   });
 
-  const profile: any = (assign as any).profiles;
   const userLine = profile?.full_name
     ? `Respondent: ${profile.full_name}${profile.email ? ` (${profile.email})` : ""}`
     : "Respondent: (anonymous)";
