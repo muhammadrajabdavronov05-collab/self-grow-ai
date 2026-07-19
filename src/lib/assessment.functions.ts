@@ -62,11 +62,13 @@ export const regenerateReport = createServerFn({ method: "POST" })
   .inputValidator((data: { assignmentId: string }) => data)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Admin only
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
+    // Admin only — check via RLS-scoped self-read of user_roles.
+    const { data: isAdmin } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
     if (!isAdmin) throw new Error("Admin only.");
     await supabaseAdmin.from("reports").delete().eq("assignment_id", data.assignmentId);
     const { generateReportInternal } = await import("./ai-report.server");
