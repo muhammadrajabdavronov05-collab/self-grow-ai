@@ -1,0 +1,49 @@
+import { createFileRoute, Outlet, Link, redirect } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated/admin")({
+  head: () => ({ meta: [{ title: "Admin — Insight" }] }),
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/auth" });
+    const { data: role } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", data.user.id)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!role) throw redirect({ to: "/dashboard" });
+  },
+  component: AdminLayout,
+});
+
+function AdminLayout() {
+  const tabs = [
+    { to: "/admin", label: "Overview" },
+    { to: "/admin/questions", label: "Questions" },
+    { to: "/admin/questionnaires", label: "Questionnaires" },
+    { to: "/admin/assignments", label: "Assignments" },
+    { to: "/admin/users", label: "Users" },
+  ];
+  return (
+    <div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Manage questions, questionnaires, users, and invitations.</p>
+      </div>
+      <nav className="mb-6 flex flex-wrap gap-1 border-b border-border">
+        {tabs.map((t) => (
+          <Link
+            key={t.to}
+            to={t.to as any}
+            activeOptions={{ exact: true }}
+            className="border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground [&.active]:border-primary [&.active]:text-foreground"
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      <Outlet />
+    </div>
+  );
+}
