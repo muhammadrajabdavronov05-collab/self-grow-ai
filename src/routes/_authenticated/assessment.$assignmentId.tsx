@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useServerFn } from "@tanstack/react-start";
 import { finishAssessment } from "@/lib/assessment.functions";
 import { toast } from "sonner";
@@ -230,7 +229,7 @@ function QuestionInput({
     );
   }
 
-  if (question.type === "scale") {
+  if (question.type === "likert") {
     const min = Number(opts.min ?? 1);
     const max = Number(opts.max ?? 5);
     const v = typeof value === "number" ? value : min;
@@ -252,7 +251,7 @@ function QuestionInput({
     );
   }
 
-  if (question.type === "boolean") {
+  if (question.type === "yes_no") {
     return (
       <RadioGroup value={value == null ? "" : String(value)} onValueChange={(v) => onChange(v === "true")} className="flex gap-3">
         {[
@@ -268,30 +267,6 @@ function QuestionInput({
     );
   }
 
-  if (question.type === "multi_select") {
-    const choices: string[] = opts.choices ?? [];
-    const arr: string[] = Array.isArray(value) ? value : [];
-    return (
-      <div className="space-y-2">
-        {choices.map((c, i) => {
-          const checked = arr.includes(c);
-          return (
-            <label key={i} className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 hover:bg-accent">
-              <Checkbox
-                checked={checked}
-                onCheckedChange={(v) => {
-                  const next = v ? [...arr, c] : arr.filter((x) => x !== c);
-                  onChange(next);
-                }}
-              />
-              <span className="text-sm">{c}</span>
-            </label>
-          );
-        })}
-      </div>
-    );
-  }
-
   if (question.type === "short_text") {
     return (
       <Input
@@ -303,7 +278,7 @@ function QuestionInput({
     );
   }
 
-  // long_text / default
+  // long_text / scenario / behavioral / reflection
   return (
     <Textarea
       rows={5}
