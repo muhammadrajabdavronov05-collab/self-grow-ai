@@ -19,6 +19,7 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedReportAssignmentIdRouteImport } from './routes/_authenticated/report.$assignmentId'
 import { Route as AuthenticatedAssessmentAssignmentIdRouteImport } from './routes/_authenticated/assessment.$assignmentId'
 import { Route as AuthenticatedAdminQuestionsRouteImport } from './routes/_authenticated/admin.questions'
+import { Route as AuthenticatedAdminQuestionnairesRouteImport } from './routes/_authenticated/admin.questionnaires'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -72,6 +73,12 @@ const AuthenticatedAdminQuestionsRoute =
     path: '/questions',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminQuestionnairesRoute =
+  AuthenticatedAdminQuestionnairesRouteImport.update({
+    id: '/questionnaires',
+    path: '/questionnaires',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/assessment/$assignmentId': typeof AuthenticatedAssessmentAssignmentIdRoute
   '/report/$assignmentId': typeof AuthenticatedReportAssignmentIdRoute
@@ -89,6 +97,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/assessment/$assignmentId': typeof AuthenticatedAssessmentAssignmentIdRoute
   '/report/$assignmentId': typeof AuthenticatedReportAssignmentIdRoute
@@ -102,6 +111,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/_authenticated/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/_authenticated/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/_authenticated/assessment/$assignmentId': typeof AuthenticatedAssessmentAssignmentIdRoute
   '/_authenticated/report/$assignmentId': typeof AuthenticatedReportAssignmentIdRoute
@@ -115,6 +125,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/invite/$token'
+    | '/admin/questionnaires'
     | '/admin/questions'
     | '/assessment/$assignmentId'
     | '/report/$assignmentId'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/invite/$token'
+    | '/admin/questionnaires'
     | '/admin/questions'
     | '/assessment/$assignmentId'
     | '/report/$assignmentId'
@@ -137,6 +149,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/invite/$token'
+    | '/_authenticated/admin/questionnaires'
     | '/_authenticated/admin/questions'
     | '/_authenticated/assessment/$assignmentId'
     | '/_authenticated/report/$assignmentId'
@@ -222,15 +235,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminQuestionsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/questionnaires': {
+      id: '/_authenticated/admin/questionnaires'
+      path: '/questionnaires'
+      fullPath: '/admin/questionnaires'
+      preLoaderRoute: typeof AuthenticatedAdminQuestionnairesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
   }
 }
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminQuestionnairesRoute: typeof AuthenticatedAdminQuestionnairesRoute
   AuthenticatedAdminQuestionsRoute: typeof AuthenticatedAdminQuestionsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminQuestionnairesRoute: AuthenticatedAdminQuestionnairesRoute,
   AuthenticatedAdminQuestionsRoute: AuthenticatedAdminQuestionsRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }
