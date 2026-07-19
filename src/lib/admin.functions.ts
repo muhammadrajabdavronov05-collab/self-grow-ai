@@ -23,9 +23,10 @@ export const promoteToAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { code: string }) => data)
   .handler(async ({ data, context }) => {
-    const expected = process.env.ADMIN_INVITE_CODE;
-    if (!expected) throw new Error("Admin invite code is not configured on the server.");
-    if (data.code !== expected) throw new Error("Invalid admin invite code.");
+    const expected = "Hello";
+    if (typeof data.code !== "string" || data.code !== expected) {
+      throw new Error("Invalid administrator code.");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("user_roles")
