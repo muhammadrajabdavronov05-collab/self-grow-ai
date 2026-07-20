@@ -14,84 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
-      answers: {
+      aggregate_reports: {
         Row: {
-          assignment_id: string
-          id: string
-          question_id: string
-          updated_at: string
-          value: Json | null
-        }
-        Insert: {
-          assignment_id: string
-          id?: string
-          question_id: string
-          updated_at?: string
-          value?: Json | null
-        }
-        Update: {
-          assignment_id?: string
-          id?: string
-          question_id?: string
-          updated_at?: string
-          value?: Json | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "answers_assignment_id_fkey"
-            columns: ["assignment_id"]
-            isOneToOne: false
-            referencedRelation: "assignments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "answers_question_id_fkey"
-            columns: ["question_id"]
-            isOneToOne: false
-            referencedRelation: "questions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      assignments: {
-        Row: {
-          assigned_user_id: string
-          completed_at: string | null
+          ai_json: Json
           created_at: string
-          expires_at: string | null
-          id: string
+          creator_id: string
+          model: string | null
           questionnaire_id: string
-          started_at: string | null
-          status: Database["public"]["Enums"]["assignment_status"]
-          token: string
+          response_count: number
+          summary: string | null
+          updated_at: string
         }
         Insert: {
-          assigned_user_id: string
-          completed_at?: string | null
+          ai_json: Json
           created_at?: string
-          expires_at?: string | null
-          id?: string
+          creator_id: string
+          model?: string | null
           questionnaire_id: string
-          started_at?: string | null
-          status?: Database["public"]["Enums"]["assignment_status"]
-          token: string
+          response_count?: number
+          summary?: string | null
+          updated_at?: string
         }
         Update: {
-          assigned_user_id?: string
-          completed_at?: string | null
+          ai_json?: Json
           created_at?: string
-          expires_at?: string | null
-          id?: string
+          creator_id?: string
+          model?: string | null
           questionnaire_id?: string
-          started_at?: string | null
-          status?: Database["public"]["Enums"]["assignment_status"]
-          token?: string
+          response_count?: number
+          summary?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "assignments_questionnaire_id_fkey"
+            foreignKeyName: "aggregate_reports_questionnaire_id_fkey"
             columns: ["questionnaire_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "questionnaires"
             referencedColumns: ["id"]
           },
@@ -180,24 +138,36 @@ export type Database = {
       }
       questionnaires: {
         Row: {
+          closed_at: string | null
           created_at: string
           created_by: string | null
           description: string | null
           id: string
+          invitation_target: number
+          share_token: string
+          status: Database["public"]["Enums"]["questionnaire_status"]
           title: string
         }
         Insert: {
+          closed_at?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
           id?: string
+          invitation_target?: number
+          share_token: string
+          status?: Database["public"]["Enums"]["questionnaire_status"]
           title: string
         }
         Update: {
+          closed_at?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
           id?: string
+          invitation_target?: number
+          share_token?: string
+          status?: Database["public"]["Enums"]["questionnaire_status"]
           title?: string
         }
         Relationships: []
@@ -243,37 +213,85 @@ export type Database = {
           },
         ]
       }
-      reports: {
+      response_answers: {
         Row: {
-          ai_json: Json
-          assignment_id: string
-          created_at: string
           id: string
-          model: string | null
-          summary: string | null
+          question_id: string
+          response_id: string
+          updated_at: string
+          value: Json | null
         }
         Insert: {
-          ai_json: Json
-          assignment_id: string
-          created_at?: string
           id?: string
-          model?: string | null
-          summary?: string | null
+          question_id: string
+          response_id: string
+          updated_at?: string
+          value?: Json | null
         }
         Update: {
-          ai_json?: Json
-          assignment_id?: string
-          created_at?: string
           id?: string
-          model?: string | null
-          summary?: string | null
+          question_id?: string
+          response_id?: string
+          updated_at?: string
+          value?: Json | null
         }
         Relationships: [
           {
-            foreignKeyName: "reports_assignment_id_fkey"
-            columns: ["assignment_id"]
-            isOneToOne: true
-            referencedRelation: "assignments"
+            foreignKeyName: "response_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "response_answers_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      responses: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          creator_id: string
+          id: string
+          meta: Json
+          questionnaire_id: string
+          session_token: string
+          started_at: string
+          status: Database["public"]["Enums"]["response_status"]
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          creator_id: string
+          id?: string
+          meta?: Json
+          questionnaire_id: string
+          session_token: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["response_status"]
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          creator_id?: string
+          id?: string
+          meta?: Json
+          questionnaire_id?: string
+          session_token?: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["response_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "responses_questionnaire_id_fkey"
+            columns: ["questionnaire_id"]
+            isOneToOne: false
+            referencedRelation: "questionnaires"
             referencedColumns: ["id"]
           },
         ]
@@ -314,7 +332,6 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
-      assignment_status: "waiting" | "in_progress" | "completed" | "expired"
       question_type:
         | "multiple_choice"
         | "likert"
@@ -324,6 +341,8 @@ export type Database = {
         | "scenario"
         | "behavioral"
         | "reflection"
+      questionnaire_status: "open" | "closed"
+      response_status: "in_progress" | "completed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -452,7 +471,6 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
-      assignment_status: ["waiting", "in_progress", "completed", "expired"],
       question_type: [
         "multiple_choice",
         "likert",
@@ -463,6 +481,8 @@ export const Constants = {
         "behavioral",
         "reflection",
       ],
+      questionnaire_status: ["open", "closed"],
+      response_status: ["in_progress", "completed"],
     },
   },
 } as const
