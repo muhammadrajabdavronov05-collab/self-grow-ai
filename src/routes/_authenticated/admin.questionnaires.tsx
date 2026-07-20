@@ -1,16 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listQuestions, listQuestionnaires, createQuestionnaire } from "@/lib/admin.functions";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  listQuestions,
+  listQuestionnaires,
+  createQuestionnaire,
+  closeQuestionnaire,
+  reopenQuestionnaire,
+  deleteQuestionnaire,
+  setInvitationTarget,
+} from "@/lib/admin.functions";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
+} from "@/components/ui/dialog";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Copy, BarChart3, XCircle, RefreshCw, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/questionnaires")({
   component: QuestionnairesAdmin,
@@ -21,9 +34,20 @@ function QuestionnairesAdmin() {
   const fetchQ = useServerFn(listQuestionnaires);
   const fetchQuestions = useServerFn(listQuestions);
   const create = useServerFn(createQuestionnaire);
+  const close = useServerFn(closeQuestionnaire);
+  const reopen = useServerFn(reopenQuestionnaire);
+  const del = useServerFn(deleteQuestionnaire);
+  const setTarget = useServerFn(setInvitationTarget);
 
-  const { data: qData } = useQuery({ queryKey: ["admin-questionnaires"], queryFn: () => fetchQ() });
-  const { data: qsData } = useQuery({ queryKey: ["admin-questions"], queryFn: () => fetchQuestions() });
+  const { data: qData } = useQuery({
+    queryKey: ["admin-questionnaires"],
+    queryFn: () => fetchQ(),
+    refetchInterval: 10000, // live response counter
+  });
+  const { data: qsData } = useQuery({
+    queryKey: ["admin-questions"],
+    queryFn: () => fetchQuestions(),
+  });
 
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -34,9 +58,7 @@ function QuestionnairesAdmin() {
   async function handleCreate() {
     setBusy(true);
     try {
-      await create({
-        data: { title, description, questionIds: Array.from(selected) },
-      });
+      await create({ data: { title, description, questionIds: Array.from(selected) } });
       toast.success("Questionnaire created");
       setOpen(false); setTitle(""); setDescription(""); setSelected(new Set());
       qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
@@ -58,7 +80,7 @@ function QuestionnairesAdmin() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Title</Label>
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Behavioral Assessment v1" />
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Team Behavioral Assessment" />
               </div>
               <div className="space-y-2">
                 <Label>Description</Label>
@@ -95,22 +117,135 @@ function QuestionnairesAdmin() {
         </Dialog>
       </div>
 
-      <div className="grid gap-2">
+      <div className="grid gap-3">
         {(qData?.questionnaires ?? []).map((q: any) => (
-          <Card key={q.id}>
-            <CardHeader>
-              <CardTitle className="text-base">{q.title}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              {q.description}
-              <p className="mt-1 text-xs">{q.questionnaire_questions?.[0]?.count ?? 0} questions</p>
-            </CardContent>
-          </Card>
+          <QuestionnaireCard
+            key={q.id}
+            q={q}
+            onClose={async () => {
+              if (!confirm("Close this questionnaire? No new responses will be accepted and AI analysis will run now.")) return;
+              const t = toast.loading("Closing and generating AI report…");
+              try {
+                await close({ data: { questionnaireId: q.id } });
+                toast.success("Closed. Report is ready.", { id: t });
+                qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
+              } catch (e: any) {
+                toast.error(e?.message ?? "Failed to close", { id: t });
+              }
+            }}
+            onReopen={async () => {
+              await reopen({ data: { questionnaireId: q.id } });
+              qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
+              toast.success("Reopened for new responses.");
+            }}
+            onDelete={async () => {
+              if (!confirm("Delete this questionnaire and all responses? This cannot be undone.")) return;
+              await del({ data: { questionnaireId: q.id } });
+              qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
+            }}
+            onSetTarget={async (target: number) => {
+              await setTarget({ data: { questionnaireId: q.id, target } });
+              qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
+            }}
+          />
         ))}
         {(qData?.questionnaires ?? []).length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">No questionnaires yet.</p>
         )}
       </div>
     </div>
+  );
+}
+
+function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any) {
+  const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
+  const shareUrl = typeof window !== "undefined"
+    ? `${window.location.origin}/q/${q.share_token}`
+    : `/q/${q.share_token}`;
+  const target = q.invitation_target ?? 0;
+  const completed = q.completed_responses ?? 0;
+  const total = q.total_responses ?? 0;
+  const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
+  const isClosed = q.status === "closed";
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="font-medium">{q.title}</p>
+              <Badge variant={isClosed ? "secondary" : "default"}>{q.status}</Badge>
+              <span className="text-xs text-muted-foreground">{q.question_count} questions</span>
+            </div>
+            {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {isClosed ? (
+              <>
+                <Link to="/report/$questionnaireId" params={{ questionnaireId: q.id }}>
+                  <Button size="sm"><BarChart3 className="mr-2 h-4 w-4" /> View report</Button>
+                </Link>
+                <Button size="sm" variant="outline" onClick={onReopen}>
+                  <RefreshCw className="mr-2 h-4 w-4" /> Reopen
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="destructive" onClick={onClose}>
+                <XCircle className="mr-2 h-4 w-4" /> Close & analyze
+              </Button>
+            )}
+            <Button size="icon" variant="ghost" onClick={onDelete} title="Delete">
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="max-w-md truncate rounded bg-muted px-2 py-1 text-xs">{shareUrl}</code>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              navigator.clipboard.writeText(shareUrl);
+              toast.success("Share link copied");
+            }}
+          >
+            <Copy className="mr-2 h-4 w-4" /> Copy link
+          </Button>
+        </div>
+
+        <div className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_auto]">
+          <div>
+            <div className="mb-1 flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">
+                {completed} / {target || "∞"} completed · {total} started
+              </span>
+              <span className="font-medium">
+                {target > 0 ? `${percent}%` : `${completed} responses`}
+              </span>
+            </div>
+            <Progress value={target > 0 ? percent : Math.min(100, completed * 5)} className="h-2" />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Remaining: {Math.max(0, target - completed)}
+            </p>
+          </div>
+          <div className="flex items-end gap-2">
+            <div className="w-28">
+              <Label className="text-xs">Target</Label>
+              <Input
+                type="number"
+                min={0}
+                value={targetInput}
+                onChange={(e) => setTargetInput(e.target.value)}
+              />
+            </div>
+            <Button size="sm" variant="outline" onClick={() => onSetTarget(Number(targetInput) || 0)}>
+              Save
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
