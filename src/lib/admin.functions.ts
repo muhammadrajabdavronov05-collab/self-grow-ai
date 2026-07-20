@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function requireAdmin(ctx: { supabase: any; userId: string }) {
-  // Query user_roles directly under RLS ("roles self read" allows self-lookup).
   const { data, error } = await ctx.supabase
     .from("user_roles")
     .select("role")
@@ -38,56 +37,6 @@ export const promoteToAdmin = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const createAssignment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: { questionnaireId: string; userEmail: string; expiresInDays?: number }) => data)
-  .handler(async ({ data, context }) => {
-    await requireAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Find user by email
-    const { data: userList, error: uErr } = await supabaseAdmin
-      .from("profiles")
-      .select("id, email")
-      .eq("email", data.userEmail.toLowerCase().trim())
-      .maybeSingle();
-    if (uErr) throw new Error(uErr.message);
-    if (!userList) throw new Error("No user with that email has signed up yet.");
-
-    const token = randomToken(14);
-    const expires_at = data.expiresInDays
-      ? new Date(Date.now() + data.expiresInDays * 86400000).toISOString()
-      : null;
-
-    const { data: assign, error } = await supabaseAdmin
-      .from("assignments")
-      .insert({
-        questionnaire_id: data.questionnaireId,
-        assigned_user_id: userList.id,
-        token,
-        expires_at,
-      })
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-    return { assignment: assign };
-  });
-
-export const resetAssignment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: { assignmentId: string }) => data)
-  .handler(async ({ data, context }) => {
-    await requireAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("assignments")
-      .update({ status: "waiting", started_at: null, completed_at: null })
-      .eq("id", data.assignmentId);
-    if (error) throw new Error(error.message);
-    // Optionally delete report so it will regenerate
-    await supabaseAdmin.from("reports").delete().eq("assignment_id", data.assignmentId);
-    return { ok: true };
-  });
-
 export const listAllUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -99,27 +48,6 @@ export const listAllUsers = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return { users: data };
-  });
-
-export const listAllAssignments = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await requireAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("assignments")
-      .select("id, token, status, created_at, completed_at, expires_at, questionnaire_id, assigned_user_id, questionnaires(title)")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    // Attach profiles manually (assigned_user_id refs auth.users, not profiles)
-    const userIds = Array.from(new Set((data ?? []).map((a: any) => a.assigned_user_id)));
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, email, full_name")
-      .in("id", userIds.length ? userIds : ["00000000-0000-0000-0000-000000000000"]);
-    const pmap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-    const enriched = (data ?? []).map((a: any) => ({ ...a, profile: pmap.get(a.assigned_user_id) ?? null }));
-    return { assignments: enriched };
   });
 
 // -------- Question & Questionnaire CRUD --------
@@ -203,10 +131,30 @@ export const listQuestionnaires = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("questionnaires")
-      .select("*, questionnaire_questions(count)")
+      .select("*, questionnaire_questions(count), responses(count)")
+      .eq("created_by", context.userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return { questionnaires: data ?? [] };
+    // Fetch completed counts separately
+    const ids = (data ?? []).map((q: any) => q.id);
+    let completedMap = new Map<string, number>();
+    if (ids.length) {
+      const { data: comps } = await supabaseAdmin
+        .from("responses")
+        .select("questionnaire_id")
+        .in("questionnaire_id", ids)
+        .eq("status", "completed");
+      (comps ?? []).forEach((r: any) => {
+        completedMap.set(r.questionnaire_id, (completedMap.get(r.questionnaire_id) ?? 0) + 1);
+      });
+    }
+    const enriched = (data ?? []).map((q: any) => ({
+      ...q,
+      total_responses: q.responses?.[0]?.count ?? 0,
+      completed_responses: completedMap.get(q.id) ?? 0,
+      question_count: q.questionnaire_questions?.[0]?.count ?? 0,
+    }));
+    return { questionnaires: enriched };
   });
 
 export const createQuestionnaire = createServerFn({ method: "POST" })
@@ -215,9 +163,15 @@ export const createQuestionnaire = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const share_token = randomToken(14);
     const { data: q, error } = await supabaseAdmin
       .from("questionnaires")
-      .insert({ title: data.title, description: data.description ?? null, created_by: context.userId })
+      .insert({
+        title: data.title,
+        description: data.description ?? null,
+        created_by: context.userId,
+        share_token,
+      })
       .select()
       .single();
     if (error) throw new Error(error.message);
@@ -233,14 +187,117 @@ export const createQuestionnaire = createServerFn({ method: "POST" })
     return { questionnaire: q };
   });
 
-export const deleteAssignment = createServerFn({ method: "POST" })
+export const setInvitationTarget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => d)
+  .inputValidator((d: { questionnaireId: string; target: number }) => d)
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("assignments").delete().eq("id", data.id);
+    const { error } = await supabaseAdmin
+      .from("questionnaires")
+      .update({ invitation_target: Math.max(0, Math.floor(data.target)) })
+      .eq("id", data.questionnaireId)
+      .eq("created_by", context.userId);
+    if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const closeQuestionnaire = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { questionnaireId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Verify ownership
+    const { data: q, error: qErr } = await supabaseAdmin
+      .from("questionnaires")
+      .select("id, created_by, status")
+      .eq("id", data.questionnaireId)
+      .maybeSingle();
+    if (qErr) throw new Error(qErr.message);
+    if (!q || q.created_by !== context.userId) throw new Error("Not your questionnaire.");
+
+    if (q.status !== "closed") {
+      const { error: uErr } = await supabaseAdmin
+        .from("questionnaires")
+        .update({ status: "closed", closed_at: new Date().toISOString() })
+        .eq("id", data.questionnaireId);
+      if (uErr) throw new Error(uErr.message);
+    }
+
+    const { generateAggregateReport } = await import("./ai-report.server");
+    try {
+      await generateAggregateReport(data.questionnaireId);
+    } catch (e) {
+      console.error("Aggregate report failed:", e);
+      throw new Error(
+        "Questionnaire closed but AI report generation failed. You can retry from the report page. Details: " +
+          (e instanceof Error ? e.message : String(e)),
+      );
+    }
+    return { ok: true };
+  });
+
+export const reopenQuestionnaire = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { questionnaireId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("questionnaires")
+      .update({ status: "open", closed_at: null })
+      .eq("id", data.questionnaireId)
+      .eq("created_by", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteQuestionnaire = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { questionnaireId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("questionnaires")
+      .delete()
+      .eq("id", data.questionnaireId)
+      .eq("created_by", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const questionnaireStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { questionnaireId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: q } = await supabaseAdmin
+      .from("questionnaires")
+      .select("id, title, share_token, status, invitation_target, closed_at, created_by")
+      .eq("id", data.questionnaireId)
+      .maybeSingle();
+    if (!q || q.created_by !== context.userId) throw new Error("Not your questionnaire.");
+    const { data: rs } = await supabaseAdmin
+      .from("responses")
+      .select("status")
+      .eq("questionnaire_id", data.questionnaireId);
+    let total = 0, completed = 0;
+    (rs ?? []).forEach((r: any) => {
+      total++;
+      if (r.status === "completed") completed++;
+    });
+    return {
+      questionnaire: q,
+      total_responses: total,
+      completed_responses: completed,
+      remaining: Math.max(0, (q.invitation_target ?? 0) - completed),
+      percent: q.invitation_target
+        ? Math.round((completed / q.invitation_target) * 100)
+        : null,
+    };
   });
 
 export const adminStats = createServerFn({ method: "GET" })
@@ -248,17 +305,33 @@ export const adminStats = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [users, assigns, reports] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
-      supabaseAdmin.from("assignments").select("status"),
-      supabaseAdmin.from("reports").select("id", { count: "exact", head: true }),
+    const [qs, resps, reps] = await Promise.all([
+      supabaseAdmin
+        .from("questionnaires")
+        .select("id, status", { count: "exact" })
+        .eq("created_by", context.userId),
+      supabaseAdmin
+        .from("responses")
+        .select("status")
+        .eq("creator_id", context.userId),
+      supabaseAdmin
+        .from("aggregate_reports")
+        .select("questionnaire_id", { count: "exact", head: true })
+        .eq("creator_id", context.userId),
     ]);
-    const byStatus: Record<string, number> = { waiting: 0, in_progress: 0, completed: 0, expired: 0 };
-    (assigns.data ?? []).forEach((a: any) => { byStatus[a.status] = (byStatus[a.status] ?? 0) + 1; });
+    const questionnairesByStatus = { open: 0, closed: 0 };
+    (qs.data ?? []).forEach((q: any) => {
+      questionnairesByStatus[q.status as "open" | "closed"] += 1;
+    });
+    const respByStatus = { in_progress: 0, completed: 0 };
+    (resps.data ?? []).forEach((r: any) => {
+      respByStatus[r.status as "in_progress" | "completed"] += 1;
+    });
     return {
-      totalUsers: users.count ?? 0,
-      totalReports: reports.count ?? 0,
-      byStatus,
-      totalAssignments: assigns.data?.length ?? 0,
+      totalQuestionnaires: qs.count ?? 0,
+      questionnairesByStatus,
+      totalResponses: (resps.data ?? []).length,
+      respByStatus,
+      totalReports: reps.count ?? 0,
     };
   });

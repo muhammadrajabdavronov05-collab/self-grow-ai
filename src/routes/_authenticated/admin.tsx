@@ -22,14 +22,15 @@ function AdminLayout() {
     { to: "/admin", label: "Overview" },
     { to: "/admin/questions", label: "Questions" },
     { to: "/admin/questionnaires", label: "Questionnaires" },
-    { to: "/admin/assignments", label: "Assignments" },
     { to: "/admin/users", label: "Users" },
   ];
   return (
     <div>
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Manage questions, questionnaires, users, and invitations.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Build questions, publish questionnaires, share the anonymous link, and view aggregate AI reports.
+        </p>
       </div>
       <nav className="mb-6 flex flex-wrap gap-1 border-b border-border">
         {tabs.map((t) => (

@@ -1,8 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -10,77 +10,54 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
-const STATUS_COLOR: Record<string, string> = {
-  waiting: "bg-muted text-muted-foreground",
-  in_progress: "bg-primary/10 text-primary",
-  completed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  expired: "bg-destructive/10 text-destructive",
-};
-
 function Dashboard() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["my-assignments"],
+  const { user } = Route.useRouteContext();
+  const navigate = useNavigate();
+
+  const { data: isAdmin, isLoading } = useQuery({
+    queryKey: ["is-admin", user.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("assignments")
-        .select("id, status, created_at, completed_at, questionnaire_id, questionnaires(title, description)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data ?? [];
+      const { data } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      return !!data;
     },
+    staleTime: 60_000,
   });
+
+  useEffect(() => {
+    if (isAdmin) navigate({ to: "/admin", replace: true });
+  }, [isAdmin, navigate]);
+
+  if (isLoading || isAdmin) {
+    return <p className="text-sm text-muted-foreground">Loading…</p>;
+  }
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight">My assessments</h1>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Assessments assigned to you appear here. Have an invitation? Paste the link into your browser to accept it.
+          This account is a standard user. Participants no longer need an account — anyone with a
+          questionnaire link can answer anonymously.
         </p>
       </div>
-
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-
-      {!isLoading && (data?.length ?? 0) === 0 && (
-        <Card>
-          <CardContent className="flex flex-col items-center py-16 text-center">
-            <div className="mb-4 h-12 w-12 rounded-full bg-muted" />
-            <h3 className="font-medium">No assessments yet</h3>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              An administrator will send you a unique invitation link when an assessment is ready for you.
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="grid gap-3">
-        {(data ?? []).map((a: any) => (
-          <Card key={a.id}>
-            <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-              <div>
-                <CardTitle className="text-base">{a.questionnaires?.title ?? "Assessment"}</CardTitle>
-                {a.questionnaires?.description && (
-                  <p className="mt-1 text-sm text-muted-foreground">{a.questionnaires.description}</p>
-                )}
-              </div>
-              <Badge className={STATUS_COLOR[a.status] ?? ""} variant="secondary">
-                {a.status.replace("_", " ")}
-              </Badge>
-            </CardHeader>
-            <CardContent className="flex justify-end gap-2">
-              {a.status === "completed" ? (
-                <Link to="/report/$assignmentId" params={{ assignmentId: a.id }}>
-                  <Button>View report</Button>
-                </Link>
-              ) : (
-                <Link to="/assessment/$assignmentId" params={{ assignmentId: a.id }}>
-                  <Button>{a.status === "waiting" ? "Start" : "Continue"}</Button>
-                </Link>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <Card>
+        <CardContent className="flex flex-col items-center py-16 text-center">
+          <div className="mb-4 h-12 w-12 rounded-full bg-muted" />
+          <h3 className="font-medium">Nothing here for a standard user</h3>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            If you were expecting the admin dashboard, ask your workspace owner to grant you the
+            administrator code, or sign out and create a new admin account.
+          </p>
+          <div className="mt-4">
+            <Link to="/"><Button variant="outline">Back home</Button></Link>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

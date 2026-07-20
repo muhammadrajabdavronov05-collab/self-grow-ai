@@ -1,96 +1,91 @@
-// Server-only report generator. Import lazily from server-fn handlers only.
+// Server-only aggregate report generator. Import lazily from server-fn handlers only.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callLovableAI } from "./ai-gateway.server";
 
 const MODEL = "google/gemini-3-flash-preview";
 
 const SYSTEM_PROMPT = `You are an expert organizational psychologist and behavioral analyst.
-You receive one person's answers to a behavioral & personality assessment and produce a comprehensive, personalized report.
+You receive the anonymous answers of MANY participants who each completed the same behavioral & personality questionnaire, and you must produce a comprehensive AGGREGATE report about the group as a whole.
 
 Return STRICT JSON matching exactly this shape (no markdown, no commentary, no code fences):
 
 {
-  "executive_summary": string,                       // 3-6 sentences, warm, insightful
-  "personality_scores": [                            // 6-12 items, scores 0-100
-    { "name": string, "score": number, "note": string }
-  ],
-  "top_strengths": [ { "title": string, "detail": string } ],   // 3-6 items
-  "main_weaknesses": [ { "title": string, "impact": string } ], // 3-6 items
-  "hidden_patterns": [string],                       // 3-5 short observations
-  "blind_spots": [string],                           // 3-5 short observations
-  "public_behavior": string,                         // 1-2 paragraphs
-  "professional_analysis": {
-    "suitable_careers": [string],
-    "leadership_potential": string,
-    "work_environment": string,
-    "learning_style": string
-  },
-  "emotional_analysis": {
-    "stress_response": string,
-    "emotional_regulation": string,
-    "reaction_to_criticism": string
-  },
-  "improvement_plan": {
-    "daily_habits": [string],
-    "weekly_habits": [string],
-    "monthly_habits": [string],
-    "exercises": [string],
-    "resources": [ { "title": string, "type": string } ]
-  },
-  "thirty_day_challenge": [ { "day": number, "task": string } ],   // exactly 30 items, day 1..30
-  "final_conclusion": string                         // motivational, realistic, 4-8 sentences
+  "executive_summary": string,
+  "personality_scores": [ { "name": string, "score": number, "note": string } ],
+  "top_strengths": [ { "title": string, "detail": string } ],
+  "main_weaknesses": [ { "title": string, "impact": string } ],
+  "behavioral_patterns": [string],
+  "communication_style": string,
+  "social_behavior": string,
+  "leadership_indicators": string,
+  "emotional_intelligence": string,
+  "hidden_patterns": [string],
+  "risks": [string],
+  "recommendations": [string],
+  "action_plan": [ { "step": number, "action": string } ],
+  "improvement_suggestions": [string],
+  "final_conclusion": string
 }
 
-Be specific to this individual — reference their actual answers where appropriate. Never invent facts the answers don't support. Keep tone respectful, direct, and useful.`;
+Focus on GROUP-level insights: shared traits, majority tendencies, notable minority patterns, disagreements, and outliers. Reference actual answer distributions ("~60% report..."). Never invent facts the answers don't support. Keep tone respectful, direct, and useful.`;
 
-function formatAnswer(q: any, a: any): string {
-  if (a == null) return "(not answered)";
+function formatAnswer(a: any): string {
+  if (a == null) return "(no answer)";
   if (typeof a === "object" && a && "value" in a) a = (a as any).value;
   if (Array.isArray(a)) return a.join(", ");
   return String(a);
 }
 
-export async function generateReportInternal(assignmentId: string) {
-  const { data: assign, error } = await supabaseAdmin
-    .from("assignments")
-    .select("id, assigned_user_id, questionnaire_id, questionnaires(title)")
-    .eq("id", assignmentId)
+export async function generateAggregateReport(questionnaireId: string) {
+  const { data: q, error } = await supabaseAdmin
+    .from("questionnaires")
+    .select("id, title, created_by")
+    .eq("id", questionnaireId)
     .single();
   if (error) throw new Error(error.message);
-
-  const { data: profile } = await supabaseAdmin
-    .from("profiles")
-    .select("full_name, email")
-    .eq("id", (assign as any).assigned_user_id)
-    .maybeSingle();
 
   const { data: qq } = await supabaseAdmin
     .from("questionnaire_questions")
     .select("sort_order, questions(id, prompt, type, options, question_categories(name))")
-    .eq("questionnaire_id", (assign as any).questionnaire_id)
+    .eq("questionnaire_id", questionnaireId)
     .order("sort_order");
 
-  const { data: answers } = await supabaseAdmin
-    .from("answers")
-    .select("question_id, value")
-    .eq("assignment_id", assignmentId);
-  const answerMap = new Map<string, any>();
-  (answers ?? []).forEach((a) => answerMap.set(a.question_id, a.value));
+  const { data: responses } = await supabaseAdmin
+    .from("responses")
+    .select("id")
+    .eq("questionnaire_id", questionnaireId)
+    .eq("status", "completed");
 
-  const lines: string[] = [];
-  (qq ?? []).forEach((row: any, i: number) => {
-    const q = row.questions;
-    const cat = q.question_categories?.name ?? "General";
-    const ans = formatAnswer(q, answerMap.get(q.id));
-    lines.push(`${i + 1}. [${cat} / ${q.type}] ${q.prompt}\n   Answer: ${ans}`);
+  const responseIds = (responses ?? []).map((r: any) => r.id);
+  if (responseIds.length === 0) {
+    throw new Error("No completed responses yet — cannot generate an aggregate report.");
+  }
+
+  const { data: answers } = await supabaseAdmin
+    .from("response_answers")
+    .select("response_id, question_id, value")
+    .in("response_id", responseIds);
+
+  // Group answers by question
+  const byQuestion = new Map<string, any[]>();
+  (answers ?? []).forEach((a: any) => {
+    const arr = byQuestion.get(a.question_id) ?? [];
+    arr.push(a.value);
+    byQuestion.set(a.question_id, arr);
   });
 
-  const userLine = profile?.full_name
-    ? `Respondent: ${profile.full_name}${profile.email ? ` (${profile.email})` : ""}`
-    : "Respondent: (anonymous)";
-  const title = (assign as any).questionnaires?.title ?? "Behavioral Assessment";
+  const blocks: string[] = [];
+  (qq ?? []).forEach((row: any, i: number) => {
+    const question = row.questions;
+    const cat = question.question_categories?.name ?? "General";
+    const list = byQuestion.get(question.id) ?? [];
+    const rendered = list.map((v, idx) => `  ${idx + 1}. ${formatAnswer(v)}`).join("\n");
+    blocks.push(
+      `Q${i + 1}. [${cat} / ${question.type}] ${question.prompt}\nResponses (${list.length}):\n${rendered || "  (none)"}`,
+    );
+  });
 
-  const userPrompt = `Assessment: ${title}\n${userLine}\n\nQuestions and answers:\n${lines.join("\n\n")}\n\nProduce the JSON report now.`;
+  const userPrompt = `Questionnaire: ${(q as any).title}\nCompleted responses: ${responseIds.length}\n\n${blocks.join("\n\n")}\n\nProduce the aggregate JSON report now.`;
 
   const raw = await callLovableAI({
     system: SYSTEM_PROMPT,
@@ -103,7 +98,6 @@ export async function generateReportInternal(assignmentId: string) {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    // Attempt to strip code fences if the model added any
     const cleaned = raw
       .replace(/^```json\s*/i, "")
       .replace(/^```\s*/i, "")
@@ -112,15 +106,18 @@ export async function generateReportInternal(assignmentId: string) {
   }
 
   const { error: insertErr } = await supabaseAdmin
-    .from("reports")
+    .from("aggregate_reports")
     .upsert(
       {
-        assignment_id: assignmentId,
+        questionnaire_id: questionnaireId,
+        creator_id: (q as any).created_by,
         ai_json: parsed,
         summary: parsed.executive_summary ?? null,
         model: MODEL,
+        response_count: responseIds.length,
+        updated_at: new Date().toISOString(),
       },
-      { onConflict: "assignment_id" },
+      { onConflict: "questionnaire_id" },
     );
   if (insertErr) throw new Error(insertErr.message);
 

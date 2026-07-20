@@ -14,6 +14,16 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+async function routeByRole(userId: string, navigate: ReturnType<typeof useNavigate>) {
+  const { data } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .maybeSingle();
+  navigate({ to: data ? "/admin" : "/dashboard", replace: true });
+}
+
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -26,7 +36,7 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard" });
+      if (data.session) routeByRole(data.session.user.id, navigate);
     });
   }, [navigate]);
 
@@ -35,39 +45,25 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        // Pre-validate admin code on the client for immediate feedback;
-        // the server still enforces this in promoteToAdmin.
         const wantsAdmin = adminCode.trim().length > 0;
         if (wantsAdmin && adminCode !== "Hello") {
           throw new Error("Invalid administrator code.");
         }
-
         const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { full_name: fullName || email },
-          },
+          email, password,
+          options: { emailRedirectTo: window.location.origin, data: { full_name: fullName || email } },
         });
         if (error) throw error;
 
-        // If email confirmation is on, signUp returns no session. Try to
-        // sign the user in so we can promote and redirect to the dashboard.
         let session = data.session;
         if (!session) {
-          const { data: signIn, error: signInErr } =
-            await supabase.auth.signInWithPassword({ email, password });
+          const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
           if (signInErr) {
             toast.success("Account created successfully. Please sign in.");
-            setMode("signin");
-            setPassword("");
-            setAdminCode("");
-            return;
+            setMode("signin"); setPassword(""); setAdminCode(""); return;
           }
           session = signIn.session;
         }
-
         if (wantsAdmin && session) {
           try {
             await promote({ data: { code: adminCode } });
@@ -77,12 +73,12 @@ function AuthPage() {
           }
         }
         toast.success("Account created successfully.");
-        navigate({ to: "/dashboard" });
+        if (session) await routeByRole(session.user.id, navigate);
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Signed in.");
-        navigate({ to: "/dashboard" });
+        if (data.session) await routeByRole(data.session.user.id, navigate);
       }
     } catch (err: any) {
       toast.error(err?.message ?? "Something went wrong.");
@@ -102,8 +98,8 @@ function AuthPage() {
           <CardTitle>{mode === "signin" ? "Welcome back" : "Create your account"}</CardTitle>
           <CardDescription>
             {mode === "signin"
-              ? "Sign in to view your assessments and reports."
-              : "Sign up to receive assessments invited to your email."}
+              ? "Administrators and account holders sign in here."
+              : "Create an account to build and share anonymous questionnaires."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -124,8 +120,8 @@ function AuthPage() {
             </div>
             {mode === "signup" && (
               <div className="space-y-2">
-                <Label htmlFor="adminCode">Admin invite code <span className="text-muted-foreground">(optional)</span></Label>
-                <Input id="adminCode" value={adminCode} onChange={(e) => setAdminCode(e.target.value)} placeholder="Leave blank for regular account" />
+                <Label htmlFor="adminCode">Administrator code <span className="text-muted-foreground">(optional)</span></Label>
+                <Input id="adminCode" value={adminCode} onChange={(e) => setAdminCode(e.target.value)} placeholder="Leave blank for a regular account" />
               </div>
             )}
             <Button type="submit" className="w-full" disabled={busy}>
@@ -135,15 +131,11 @@ function AuthPage() {
           <div className="mt-6 text-center text-sm text-muted-foreground">
             {mode === "signin" ? (
               <>Don't have an account?{" "}
-                <button className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => setMode("signup")}>
-                  Sign up
-                </button>
+                <button className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => setMode("signup")}>Sign up</button>
               </>
             ) : (
               <>Already have an account?{" "}
-                <button className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => setMode("signin")}>
-                  Sign in
-                </button>
+                <button className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => setMode("signin")}>Sign in</button>
               </>
             )}
           </div>

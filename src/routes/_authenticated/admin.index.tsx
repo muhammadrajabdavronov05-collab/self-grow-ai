@@ -10,15 +10,19 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 
 function Overview() {
   const fetchStats = useServerFn(adminStats);
-  const { data } = useQuery({ queryKey: ["admin-stats"], queryFn: () => fetchStats() });
-  const stats = data;
+  const { data } = useQuery({
+    queryKey: ["admin-stats"],
+    queryFn: () => fetchStats(),
+    refetchInterval: 15000,
+  });
+  const s = data;
   const cards = [
-    { label: "Users", value: stats?.totalUsers ?? "—" },
-    { label: "Assignments", value: stats?.totalAssignments ?? "—" },
-    { label: "Reports generated", value: stats?.totalReports ?? "—" },
-    { label: "Waiting", value: stats?.byStatus?.waiting ?? 0 },
-    { label: "In progress", value: stats?.byStatus?.in_progress ?? 0 },
-    { label: "Completed", value: stats?.byStatus?.completed ?? 0 },
+    { label: "Questionnaires", value: s?.totalQuestionnaires ?? "—" },
+    { label: "Open", value: s?.questionnairesByStatus?.open ?? 0 },
+    { label: "Closed", value: s?.questionnairesByStatus?.closed ?? 0 },
+    { label: "Total responses", value: s?.totalResponses ?? 0 },
+    { label: "Completed responses", value: s?.respByStatus?.completed ?? 0 },
+    { label: "AI reports", value: s?.totalReports ?? 0 },
   ];
   return (
     <div className="grid gap-3 md:grid-cols-3">
