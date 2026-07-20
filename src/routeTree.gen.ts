@@ -16,6 +16,7 @@ import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedReportQuestionnaireIdRouteImport } from './routes/_authenticated/report.$questionnaireId'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminQuestionsRouteImport } from './routes/_authenticated/admin.questions'
 import { Route as AuthenticatedAdminQuestionnairesRouteImport } from './routes/_authenticated/admin.questionnaires'
@@ -58,6 +59,12 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedReportQuestionnaireIdRoute =
+  AuthenticatedReportQuestionnaireIdRouteImport.update({
+    id: '/report/$questionnaireId',
+    path: '/report/$questionnaireId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -105,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/report/$questionnaireId': typeof AuthenticatedReportQuestionnaireIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/api/public/q/$token': typeof ApiPublicQTokenRoute
   '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
@@ -119,6 +127,7 @@ export interface FileRoutesByTo {
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/report/$questionnaireId': typeof AuthenticatedReportQuestionnaireIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/api/public/q/$token': typeof ApiPublicQTokenRoute
   '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
@@ -136,6 +145,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/_authenticated/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/report/$questionnaireId': typeof AuthenticatedReportQuestionnaireIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/api/public/q/$token': typeof ApiPublicQTokenRoute
   '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/admin/questionnaires'
     | '/admin/questions'
     | '/admin/users'
+    | '/report/$questionnaireId'
     | '/admin/'
     | '/api/public/q/$token'
     | '/api/public/response/answer'
@@ -167,6 +178,7 @@ export interface FileRouteTypes {
     | '/admin/questionnaires'
     | '/admin/questions'
     | '/admin/users'
+    | '/report/$questionnaireId'
     | '/admin'
     | '/api/public/q/$token'
     | '/api/public/response/answer'
@@ -183,6 +195,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/questionnaires'
     | '/_authenticated/admin/questions'
     | '/_authenticated/admin/users'
+    | '/_authenticated/report/$questionnaireId'
     | '/_authenticated/admin/'
     | '/api/public/q/$token'
     | '/api/public/response/answer'
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/report/$questionnaireId': {
+      id: '/_authenticated/report/$questionnaireId'
+      path: '/report/$questionnaireId'
+      fullPath: '/report/$questionnaireId'
+      preLoaderRoute: typeof AuthenticatedReportQuestionnaireIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/users': {
       id: '/_authenticated/admin/users'
@@ -324,11 +344,14 @@ const AuthenticatedAdminRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedReportQuestionnaireIdRoute: typeof AuthenticatedReportQuestionnaireIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedReportQuestionnaireIdRoute:
+    AuthenticatedReportQuestionnaireIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
