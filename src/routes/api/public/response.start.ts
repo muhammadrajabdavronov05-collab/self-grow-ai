@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/public/response/start")({
           .select("id, status, created_by")
           .eq("share_token", parsed.data.token)
           .maybeSingle();
-        if (!q) return new Response("Not found", { status: 404 });
+        if (!q || !q.created_by) return new Response("Not found", { status: 404 });
         if (q.status !== "open") {
           return Response.json({ error: "This questionnaire is closed." }, { status: 403 });
         }
