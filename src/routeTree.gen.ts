@@ -18,6 +18,10 @@ import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminQuestionsRouteImport } from './routes/_authenticated/admin.questions'
 import { Route as AuthenticatedAdminQuestionnairesRouteImport } from './routes/_authenticated/admin.questionnaires'
+import { Route as ApiPublicResponseSubmitRouteImport } from './routes/api/public/response.submit'
+import { Route as ApiPublicResponseStartRouteImport } from './routes/api/public/response.start'
+import { Route as ApiPublicResponseAnswerRouteImport } from './routes/api/public/response.answer'
+import { Route as ApiPublicQTokenRouteImport } from './routes/api/public/q.$token'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -65,6 +69,26 @@ const AuthenticatedAdminQuestionnairesRoute =
     path: '/questionnaires',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const ApiPublicResponseSubmitRoute = ApiPublicResponseSubmitRouteImport.update({
+  id: '/api/public/response/submit',
+  path: '/api/public/response/submit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicResponseStartRoute = ApiPublicResponseStartRouteImport.update({
+  id: '/api/public/response/start',
+  path: '/api/public/response/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicResponseAnswerRoute = ApiPublicResponseAnswerRouteImport.update({
+  id: '/api/public/response/answer',
+  path: '/api/public/response/answer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicQTokenRoute = ApiPublicQTokenRouteImport.update({
+  id: '/api/public/q/$token',
+  path: '/api/public/q/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +99,10 @@ export interface FileRoutesByFullPath {
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/api/public/q/$token': typeof ApiPublicQTokenRoute
+  '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
+  '/api/public/response/start': typeof ApiPublicResponseStartRoute
+  '/api/public/response/submit': typeof ApiPublicResponseSubmitRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -84,6 +112,10 @@ export interface FileRoutesByTo {
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/api/public/q/$token': typeof ApiPublicQTokenRoute
+  '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
+  '/api/public/response/start': typeof ApiPublicResponseStartRoute
+  '/api/public/response/submit': typeof ApiPublicResponseSubmitRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -96,6 +128,10 @@ export interface FileRoutesById {
   '/_authenticated/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/api/public/q/$token': typeof ApiPublicQTokenRoute
+  '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
+  '/api/public/response/start': typeof ApiPublicResponseStartRoute
+  '/api/public/response/submit': typeof ApiPublicResponseSubmitRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -108,6 +144,10 @@ export interface FileRouteTypes {
     | '/admin/questions'
     | '/admin/users'
     | '/admin/'
+    | '/api/public/q/$token'
+    | '/api/public/response/answer'
+    | '/api/public/response/start'
+    | '/api/public/response/submit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -117,6 +157,10 @@ export interface FileRouteTypes {
     | '/admin/questions'
     | '/admin/users'
     | '/admin'
+    | '/api/public/q/$token'
+    | '/api/public/response/answer'
+    | '/api/public/response/start'
+    | '/api/public/response/submit'
   id:
     | '__root__'
     | '/'
@@ -128,12 +172,20 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/questions'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/'
+    | '/api/public/q/$token'
+    | '/api/public/response/answer'
+    | '/api/public/response/start'
+    | '/api/public/response/submit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicQTokenRoute: typeof ApiPublicQTokenRoute
+  ApiPublicResponseAnswerRoute: typeof ApiPublicResponseAnswerRoute
+  ApiPublicResponseStartRoute: typeof ApiPublicResponseStartRoute
+  ApiPublicResponseSubmitRoute: typeof ApiPublicResponseSubmitRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -201,6 +253,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminQuestionnairesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/api/public/response/submit': {
+      id: '/api/public/response/submit'
+      path: '/api/public/response/submit'
+      fullPath: '/api/public/response/submit'
+      preLoaderRoute: typeof ApiPublicResponseSubmitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/response/start': {
+      id: '/api/public/response/start'
+      path: '/api/public/response/start'
+      fullPath: '/api/public/response/start'
+      preLoaderRoute: typeof ApiPublicResponseStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/response/answer': {
+      id: '/api/public/response/answer'
+      path: '/api/public/response/answer'
+      fullPath: '/api/public/response/answer'
+      preLoaderRoute: typeof ApiPublicResponseAnswerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/q/$token': {
+      id: '/api/public/q/$token'
+      path: '/api/public/q/$token'
+      fullPath: '/api/public/q/$token'
+      preLoaderRoute: typeof ApiPublicQTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -238,6 +318,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicQTokenRoute: ApiPublicQTokenRoute,
+  ApiPublicResponseAnswerRoute: ApiPublicResponseAnswerRoute,
+  ApiPublicResponseStartRoute: ApiPublicResponseStartRoute,
+  ApiPublicResponseSubmitRoute: ApiPublicResponseSubmitRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
