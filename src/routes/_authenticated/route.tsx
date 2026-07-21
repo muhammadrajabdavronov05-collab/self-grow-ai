@@ -2,6 +2,8 @@ import { createFileRoute, Outlet, redirect, Link, useNavigate } from "@tanstack/
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { getMyRole } from "@/lib/admin.functions";
+import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -17,23 +19,15 @@ function AuthedShell() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const getRole = useServerFn(getMyRole);
 
-  // Fetch role from backend on every mount; cached briefly, always refetched on window focus.
-  const { data: isAdmin } = useQuery({
-    queryKey: ["is-admin", user.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .eq("role", "admin")
-        .maybeSingle();
-      if (error) return false;
-      return !!data;
-    },
+  const { data: roleData } = useQuery({
+    queryKey: ["my-role", user.id],
+    queryFn: () => getRole(),
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
+  const isAdmin = roleData?.role === "admin";
 
   async function signOut() {
     await qc.cancelQueries();
