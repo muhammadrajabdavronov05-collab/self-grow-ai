@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { toast } from "sonner";
-import { promoteToAdmin } from "@/lib/admin.functions";
+import { getMyRole, promoteToAdmin } from "@/lib/admin.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/auth")({
@@ -14,14 +14,12 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-async function routeByRole(userId: string, navigate: ReturnType<typeof useNavigate>) {
-  const { data } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .maybeSingle();
-  navigate({ to: data ? "/admin" : "/dashboard", replace: true });
+async function routeByRole(
+  getRole: () => Promise<{ role: "admin" | "user" }>,
+  navigate: ReturnType<typeof useNavigate>,
+) {
+  const { role } = await getRole();
+  navigate({ to: role === "admin" ? "/admin" : "/dashboard", replace: true });
 }
 
 function AuthPage() {
@@ -33,12 +31,13 @@ function AuthPage() {
   const [adminCode, setAdminCode] = useState("");
   const [busy, setBusy] = useState(false);
   const promote = useServerFn(promoteToAdmin);
+  const getRole = useServerFn(getMyRole);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) routeByRole(data.session.user.id, navigate);
+      if (data.session) routeByRole(getRole, navigate);
     });
-  }, [navigate]);
+  }, [getRole, navigate]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -73,12 +72,12 @@ function AuthPage() {
           }
         }
         toast.success("Account created successfully.");
-        if (session) await routeByRole(session.user.id, navigate);
+        if (session) await routeByRole(getRole, navigate);
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Signed in.");
-        if (data.session) await routeByRole(data.session.user.id, navigate);
+        if (data.session) await routeByRole(getRole, navigate);
       }
     } catch (err: any) {
       toast.error(err?.message ?? "Something went wrong.");

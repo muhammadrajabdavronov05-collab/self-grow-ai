@@ -12,6 +12,18 @@ async function requireAdmin(ctx: { supabase: any; userId: string }) {
   if (!data) throw new Error("Forbidden: admin only");
 }
 
+export const getMyRole = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    const roles = (data ?? []).map((row: { role: string }) => row.role);
+    return { role: roles.includes("admin") ? "admin" : "user" };
+  });
+
 function randomToken(len = 14) {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const buf = new Uint8Array(len);
@@ -34,6 +46,12 @@ export const promoteToAdmin = createServerFn({ method: "POST" })
       .from("user_roles")
       .upsert({ user_id: context.userId, role: "admin" }, { onConflict: "user_id,role" });
     if (error) throw new Error(error.message);
+    const { error: cleanupError } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("role", "user");
+    if (cleanupError) throw new Error(cleanupError.message);
     return { ok: true };
   });
 

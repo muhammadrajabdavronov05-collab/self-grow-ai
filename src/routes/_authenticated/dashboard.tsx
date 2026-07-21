@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { getMyRole } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Insight" }] }),
@@ -13,20 +14,14 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Dashboard() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
+  const getRole = useServerFn(getMyRole);
 
-  const { data: isAdmin, isLoading } = useQuery({
-    queryKey: ["is-admin", user.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .eq("role", "admin")
-        .maybeSingle();
-      return !!data;
-    },
+  const { data: roleData, isLoading } = useQuery({
+    queryKey: ["my-role", user.id],
+    queryFn: () => getRole(),
     staleTime: 60_000,
   });
+  const isAdmin = roleData?.role === "admin";
 
   useEffect(() => {
     if (isAdmin) navigate({ to: "/admin", replace: true });
