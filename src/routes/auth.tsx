@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { toast } from "sonner";
-import { getMyRole, promoteToAdmin } from "@/lib/admin.functions";
+import { getMyRole } from "@/lib/admin.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/auth")({
@@ -28,9 +28,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [adminCode, setAdminCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const promote = useServerFn(promoteToAdmin);
   const getRole = useServerFn(getMyRole);
 
   useEffect(() => {
@@ -44,10 +42,6 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const wantsAdmin = adminCode.trim().length > 0;
-        if (wantsAdmin && adminCode !== "Hello") {
-          throw new Error("Invalid administrator code.");
-        }
         const { data, error } = await supabase.auth.signUp({
           email, password,
           options: { emailRedirectTo: window.location.origin, data: { full_name: fullName || email } },
@@ -59,17 +53,9 @@ function AuthPage() {
           const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
           if (signInErr) {
             toast.success("Account created successfully. Please sign in.");
-            setMode("signin"); setPassword(""); setAdminCode(""); return;
+            setMode("signin"); setPassword(""); return;
           }
           session = signIn.session;
-        }
-        if (wantsAdmin && session) {
-          try {
-            await promote({ data: { code: adminCode } });
-            toast.success("Admin access granted.");
-          } catch (err: any) {
-            toast.error(err?.message ?? "Invalid administrator code.");
-          }
         }
         toast.success("Account created successfully.");
         if (session) await routeByRole(getRole, navigate);
@@ -117,12 +103,6 @@ function AuthPage() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" value={password} minLength={6} onChange={(e) => setPassword(e.target.value)} required />
             </div>
-            {mode === "signup" && (
-              <div className="space-y-2">
-                <Label htmlFor="adminCode">Administrator code <span className="text-muted-foreground">(optional)</span></Label>
-                <Input id="adminCode" value={adminCode} onChange={(e) => setAdminCode(e.target.value)} placeholder="Leave blank for a regular account" />
-              </div>
-            )}
             <Button type="submit" className="w-full" disabled={busy}>
               {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
             </Button>
