@@ -45,13 +45,12 @@ function AuthedShell() {
             <span className="font-semibold tracking-tight">Insight</span>
           </Link>
           <nav className="flex items-center gap-1">
-            {isAdmin ? (
+            <Link to="/dashboard" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground">
+              Dashboard
+            </Link>
+            {isAdmin && (
               <Link to="/admin" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground">
                 Admin
-              </Link>
-            ) : (
-              <Link to="/dashboard" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground">
-                Dashboard
               </Link>
             )}
             <span className="mx-2 hidden text-sm text-muted-foreground md:inline">{user.email}</span>

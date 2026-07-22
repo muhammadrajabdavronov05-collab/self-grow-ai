@@ -159,9 +159,10 @@ function QuestionnairesAdmin() {
 
 function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any) {
   const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
-  const shareUrl = typeof window !== "undefined"
-    ? `${window.location.origin}/q/${q.share_token}`
-    : `/q/${q.share_token}`;
+  const publicBase =
+    (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, "") ||
+    (typeof window !== "undefined" ? window.location.origin : "");
+  const shareUrl = `${publicBase}/q/${q.share_token}`;
   const target = q.invitation_target ?? 0;
   const completed = q.completed_responses ?? 0;
   const total = q.total_responses ?? 0;
