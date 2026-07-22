@@ -135,15 +135,17 @@ function QuestionDialog({ question, categories, onSaved }: { question?: any; cat
   const [categoryId, setCategoryId] = useState<string>(question?.category_id ?? "__none__");
   const [sortOrder, setSortOrder] = useState<number>(question?.sort_order ?? 0);
   const [choicesText, setChoicesText] = useState<string>((question?.options?.choices ?? []).join("\n"));
+  const [multi, setMulti] = useState<boolean>(Boolean(question?.options?.multi));
   const [busy, setBusy] = useState(false);
 
   async function handleSave() {
     setBusy(true);
     try {
       const options: any = {};
-      if (type === "multiple_choice") {
+      if (type === "multiple_choice" || type === "scenario") {
         options.choices = choicesText.split("\n").map((s) => s.trim()).filter(Boolean);
         if (options.choices.length < 2) throw new Error("At least 2 choices required.");
+        if (type === "scenario" && multi) options.multi = true;
       }
       if (type === "likert") {
         options.min = 1; options.max = 5;
@@ -214,10 +216,16 @@ function QuestionDialog({ question, categories, onSaved }: { question?: any; cat
             <Label>Sort order</Label>
             <Input type="number" value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} />
           </div>
-          {type === "multiple_choice" && (
+          {(type === "multiple_choice" || type === "scenario") && (
             <div className="space-y-2">
-              <Label>Choices (one per line)</Label>
+              <Label>{type === "scenario" ? "Answer options (one per line)" : "Choices (one per line)"}</Label>
               <Textarea rows={5} value={choicesText} onChange={(e) => setChoicesText(e.target.value)} />
+              {type === "scenario" && (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} />
+                  Allow multiple selections
+                </label>
+              )}
             </div>
           )}
         </div>
