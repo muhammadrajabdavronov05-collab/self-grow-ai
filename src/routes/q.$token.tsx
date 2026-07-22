@@ -158,7 +158,12 @@ function PublicQuestionnaire() {
   }
 
   const answeredCount = useMemo(
-    () => questions.filter((x) => answers[x.id] != null && answers[x.id] !== "").length,
+    () => questions.filter((x) => {
+      const v = answers[x.id];
+      if (v == null || v === "") return false;
+      if (Array.isArray(v) && v.length === 0) return false;
+      return true;
+    }).length,
     [questions, answers],
   );
 
@@ -206,7 +211,10 @@ function PublicQuestionnaire() {
   if (total === 0) return <CenterMsg>No questions yet.</CenterMsg>;
   const currentValue = answers[current.id];
   const isLast = idx === total - 1;
-  const canProceed = currentValue != null && currentValue !== "";
+  const canProceed =
+    currentValue != null &&
+    currentValue !== "" &&
+    !(Array.isArray(currentValue) && currentValue.length === 0);
 
   return (
     <Shell title={q.title}>
