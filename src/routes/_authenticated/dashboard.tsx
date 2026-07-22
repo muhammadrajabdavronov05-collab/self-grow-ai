@@ -1,5 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,43 +12,45 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function Dashboard() {
   const { user } = Route.useRouteContext();
-  const navigate = useNavigate();
   const getRole = useServerFn(getMyRole);
 
-  const { data: roleData, isLoading } = useQuery({
+  const { data: roleData } = useQuery({
     queryKey: ["my-role", user.id],
     queryFn: () => getRole(),
     staleTime: 60_000,
   });
   const isAdmin = roleData?.role === "admin";
 
-  useEffect(() => {
-    if (isAdmin) navigate({ to: "/admin", replace: true });
-  }, [isAdmin, navigate]);
-
-  if (isLoading || isAdmin) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
-  }
-
   return (
     <div>
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Welcome</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          This account is a standard user. Participants no longer need an account — anyone with a
-          questionnaire link can answer anonymously.
+          {isAdmin
+            ? "You have full administrator access plus every standard user feature. Jump into the admin console to build questionnaires or stay here for a quick overview."
+            : "Participants no longer need an account — anyone with a questionnaire link can answer anonymously."}
         </p>
       </div>
       <Card>
         <CardContent className="flex flex-col items-center py-16 text-center">
           <div className="mb-4 h-12 w-12 rounded-full bg-muted" />
-          <h3 className="font-medium">Nothing here for a standard user</h3>
+          <h3 className="font-medium">
+            {isAdmin ? "Everything is at your fingertips" : "Welcome to Insight"}
+          </h3>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            If you were expecting the admin dashboard, ask your workspace owner to grant you the
-            administrator code, or sign out and create a new admin account.
+            {isAdmin
+              ? "Manage questionnaires, invite participants, close collections, and download AI reports from the admin console."
+              : "There's nothing to do here yet. If you were invited to a questionnaire, open the link that was shared with you."}
           </p>
-          <div className="mt-4">
-            <Link to="/"><Button variant="outline">Back home</Button></Link>
+          <div className="mt-4 flex gap-2">
+            {isAdmin && (
+              <Link to="/admin">
+                <Button>Open admin console</Button>
+              </Link>
+            )}
+            <Link to="/">
+              <Button variant="outline">Back home</Button>
+            </Link>
           </div>
         </CardContent>
       </Card>
