@@ -133,7 +133,12 @@ function PublicQuestionnaire() {
   async function submit() {
     if (!session) return;
     if (saveTimer.current) { clearTimeout(saveTimer.current); await flushSave(); }
-    const missing = questions.filter((x) => answers[x.id] == null || answers[x.id] === "");
+    const missing = questions.filter((x) => {
+      const v = answers[x.id];
+      if (v == null || v === "") return true;
+      if (Array.isArray(v) && v.length === 0) return true;
+      return false;
+    });
     if (missing.length) { toast.error(`Answer all questions (${total - missing.length}/${total}).`); return; }
     setSubmitting(true);
     try {
@@ -153,7 +158,12 @@ function PublicQuestionnaire() {
   }
 
   const answeredCount = useMemo(
-    () => questions.filter((x) => answers[x.id] != null && answers[x.id] !== "").length,
+    () => questions.filter((x) => {
+      const v = answers[x.id];
+      if (v == null || v === "") return false;
+      if (Array.isArray(v) && v.length === 0) return false;
+      return true;
+    }).length,
     [questions, answers],
   );
 
@@ -201,7 +211,10 @@ function PublicQuestionnaire() {
   if (total === 0) return <CenterMsg>No questions yet.</CenterMsg>;
   const currentValue = answers[current.id];
   const isLast = idx === total - 1;
-  const canProceed = currentValue != null && currentValue !== "";
+  const canProceed =
+    currentValue != null &&
+    currentValue !== "" &&
+    !(Array.isArray(currentValue) && currentValue.length === 0);
 
   return (
     <Shell title={q.title}>
@@ -277,6 +290,56 @@ function QuestionInput({ question, value, onChange }: { question: Q; value: any;
         {choices.map((c, i) => (
           <label key={i} className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 hover:bg-accent">
             <RadioGroupItem value={c} id={`opt-${i}`} />
+            <span className="text-sm">{c}</span>
+          </label>
+        ))}
+      </RadioGroup>
+    );
+  }
+  if (question.type === "scenario") {
+    const choices: string[] = opts.choices ?? [];
+    const multi = Boolean(opts.multi);
+    if (choices.length === 0) {
+      // Fallback if admin hasn't configured options yet
+      return (
+        <Textarea
+          rows={6}
+          defaultValue={value ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Describe how you would respond…"
+        />
+      );
+    }
+    if (multi) {
+      const selected: string[] = Array.isArray(value) ? value : [];
+      const toggle = (c: string) => {
+        const next = selected.includes(c) ? selected.filter((x) => x !== c) : [...selected, c];
+        onChange(next);
+      };
+      return (
+        <div className="space-y-2">
+          {choices.map((c, i) => {
+            const checked = selected.includes(c);
+            return (
+              <label key={i} className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 hover:bg-accent">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={checked}
+                  onChange={() => toggle(c)}
+                />
+                <span className="text-sm">{c}</span>
+              </label>
+            );
+          })}
+        </div>
+      );
+    }
+    return (
+      <RadioGroup value={value ?? ""} onValueChange={onChange} className="space-y-2">
+        {choices.map((c, i) => (
+          <label key={i} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 hover:bg-accent">
+            <RadioGroupItem value={c} id={`sc-${i}`} className="mt-0.5" />
             <span className="text-sm">{c}</span>
           </label>
         ))}
