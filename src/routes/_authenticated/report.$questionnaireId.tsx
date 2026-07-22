@@ -20,6 +20,7 @@ function ReportPage() {
   const { questionnaireId } = Route.useParams();
   const regen = useServerFn(regenerateAggregateReport);
   const [regenerating, setRegenerating] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
 
   const { data, refetch, isLoading } = useQuery({
@@ -41,29 +42,48 @@ function ReportPage() {
 
   async function downloadPdf() {
     const el = printRef.current;
-    if (!el) return;
-    const [{ default: html2canvas }, jsPDFMod] = await Promise.all([
-      import("html2canvas"),
-      import("jspdf"),
-    ]);
-    const jsPDF = (jsPDFMod as any).default ?? (jsPDFMod as any).jsPDF;
-    const canvas = await html2canvas(el, { scale: 2, backgroundColor: "#ffffff" });
-    const img = canvas.toDataURL("image/png");
-    const pdf = new jsPDF("p", "mm", "a4");
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const imgWidth = pageWidth;
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-    let heightLeft = imgHeight, position = 0;
-    pdf.addImage(img, "PNG", 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
-    while (heightLeft > 0) {
-      position -= pageHeight;
-      pdf.addPage();
+    if (!el || downloading) return;
+    setDownloading(true);
+    const t = toast.loading("Generating PDF…");
+    try {
+      // html2canvas-pro supports modern CSS color functions (oklch/lch)
+      // used by Tailwind v4 tokens — the legacy html2canvas throws on them.
+      const [{ default: html2canvas }, jsPDFMod] = await Promise.all([
+        import("html2canvas-pro"),
+        import("jspdf"),
+      ]);
+      const jsPDF = (jsPDFMod as any).default ?? (jsPDFMod as any).jsPDF;
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+      });
+      const img = canvas.toDataURL("image/png");
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = pageWidth;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      let heightLeft = imgHeight;
+      let position = 0;
       pdf.addImage(img, "PNG", 0, position, imgWidth, imgHeight);
       heightLeft -= pageHeight;
+      while (heightLeft > 0) {
+        position -= pageHeight;
+        pdf.addPage();
+        pdf.addImage(img, "PNG", 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+      const safeTitle = (data?.q?.title ?? "report").replace(/[^a-z0-9-_ ]/gi, "_");
+      pdf.save(`${safeTitle}.pdf`);
+      toast.success("PDF downloaded.", { id: t });
+    } catch (e: any) {
+      console.error("PDF export failed", e);
+      toast.error(e?.message ?? "Failed to generate PDF. Please try again.", { id: t });
+    } finally {
+      setDownloading(false);
     }
-    pdf.save(`${data?.q?.title ?? "report"}.pdf`);
   }
 
   async function handleRegen() {
@@ -103,8 +123,8 @@ function ReportPage() {
           <Button variant="outline" onClick={handleRegen} disabled={regenerating}>
             <RefreshCw className="mr-2 h-4 w-4" /> {regenerating ? "Regenerating…" : "Regenerate"}
           </Button>
-          <Button onClick={downloadPdf} disabled={!ai}>
-            <Download className="mr-2 h-4 w-4" /> Download PDF
+          <Button onClick={downloadPdf} disabled={!ai || downloading}>
+            <Download className="mr-2 h-4 w-4" /> {downloading ? "Generating…" : "Download PDF"}
           </Button>
         </div>
       </div>
