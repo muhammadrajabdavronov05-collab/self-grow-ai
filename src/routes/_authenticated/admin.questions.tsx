@@ -24,7 +24,7 @@ const QUESTION_TYPES = [
   { value: "yes_no", label: "Yes / No" },
   { value: "short_text", label: "Short text" },
   { value: "long_text", label: "Long text" },
-  { value: "scenario", label: "Scenario (long text)" },
+  { value: "scenario", label: "Scenario (choose answer)" },
   { value: "behavioral", label: "Behavioral (long text)" },
   { value: "reflection", label: "Reflection (long text)" },
 ];
@@ -88,7 +88,7 @@ function QuestionsAdmin() {
                   {!q.enabled && <Badge variant="destructive">disabled</Badge>}
                 </div>
                 <p className="text-sm">{q.prompt}</p>
-                {q.type === "multiple_choice" && q.options?.choices && (
+                {(q.type === "multiple_choice" || q.type === "scenario") && q.options?.choices && (
                   <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground">
                     {q.options.choices.map((c: string, i: number) => <li key={i}>{c}</li>)}
                   </ul>
