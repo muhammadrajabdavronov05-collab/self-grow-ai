@@ -133,7 +133,12 @@ function PublicQuestionnaire() {
   async function submit() {
     if (!session) return;
     if (saveTimer.current) { clearTimeout(saveTimer.current); await flushSave(); }
-    const missing = questions.filter((x) => answers[x.id] == null || answers[x.id] === "");
+    const missing = questions.filter((x) => {
+      const v = answers[x.id];
+      if (v == null || v === "") return true;
+      if (Array.isArray(v) && v.length === 0) return true;
+      return false;
+    });
     if (missing.length) { toast.error(`Answer all questions (${total - missing.length}/${total}).`); return; }
     setSubmitting(true);
     try {
