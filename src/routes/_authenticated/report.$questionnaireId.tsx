@@ -75,9 +75,28 @@ function ReportPage() {
         pdf.addImage(img, "PNG", 0, position, imgWidth, imgHeight);
         heightLeft -= pageHeight;
       }
-      const safeTitle = (data?.q?.title ?? "report").replace(/[^a-z0-9-_ ]/gi, "_");
-      pdf.save(`${safeTitle}.pdf`);
-      toast.success("PDF downloaded.", { id: t });
+      const today = new Date().toISOString().slice(0, 10);
+      const safeTitle = (data?.q?.title ?? "report")
+        .replace(/[^a-z0-9-_ ]/gi, "_")
+        .trim()
+        .replace(/\s+/g, "_");
+      const filename = `InsightAI_Report_${safeTitle}_${today}.pdf`;
+      const blob = pdf.output("blob");
+      const url = URL.createObjectURL(blob);
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      // iOS Safari ignores the download attribute; open in a new tab so the
+      // user can use the system share sheet to save the file.
+      if (isIOS) a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      toast.success(isIOS ? "PDF opened — use Share to save." : "PDF downloaded.", { id: t });
     } catch (e: any) {
       console.error("PDF export failed", e);
       toast.error(e?.message ?? "Failed to generate PDF. Please try again.", { id: t });
