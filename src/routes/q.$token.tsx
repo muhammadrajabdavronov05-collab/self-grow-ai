@@ -283,6 +283,56 @@ function QuestionInput({ question, value, onChange }: { question: Q; value: any;
       </RadioGroup>
     );
   }
+  if (question.type === "scenario") {
+    const choices: string[] = opts.choices ?? [];
+    const multi = Boolean(opts.multi);
+    if (choices.length === 0) {
+      // Fallback if admin hasn't configured options yet
+      return (
+        <Textarea
+          rows={6}
+          defaultValue={value ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Describe how you would respond…"
+        />
+      );
+    }
+    if (multi) {
+      const selected: string[] = Array.isArray(value) ? value : [];
+      const toggle = (c: string) => {
+        const next = selected.includes(c) ? selected.filter((x) => x !== c) : [...selected, c];
+        onChange(next);
+      };
+      return (
+        <div className="space-y-2">
+          {choices.map((c, i) => {
+            const checked = selected.includes(c);
+            return (
+              <label key={i} className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 hover:bg-accent">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={checked}
+                  onChange={() => toggle(c)}
+                />
+                <span className="text-sm">{c}</span>
+              </label>
+            );
+          })}
+        </div>
+      );
+    }
+    return (
+      <RadioGroup value={value ?? ""} onValueChange={onChange} className="space-y-2">
+        {choices.map((c, i) => (
+          <label key={i} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 hover:bg-accent">
+            <RadioGroupItem value={c} id={`sc-${i}`} className="mt-0.5" />
+            <span className="text-sm">{c}</span>
+          </label>
+        ))}
+      </RadioGroup>
+    );
+  }
   if (question.type === "likert") {
     const min = Number(opts.min ?? 1);
     const max = Number(opts.max ?? 5);
