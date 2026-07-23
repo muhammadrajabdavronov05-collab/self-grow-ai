@@ -2,32 +2,90 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callLovableAI } from "./ai-gateway.server";
 
-const MODEL = "google/gemini-3-flash-preview";
+const MODEL = "google/gemini-2.5-pro";
 
-const SYSTEM_PROMPT = `You are an expert organizational psychologist and behavioral analyst.
-You receive the anonymous answers of MANY participants who each completed the same behavioral & personality questionnaire, and you must produce a comprehensive AGGREGATE report about the group as a whole.
+const SYSTEM_PROMPT = `You are an elite executive coach, organizational psychologist, leadership consultant, and behavioral scientist. Multiple respondents (peers, colleagues, direct reports, or the user themselves) have answered the SAME behavioral/personality questionnaire about a single subject. Your job is to produce a premium, deeply personalized executive report about that subject, grounded ONLY in the collected answers.
 
-Return STRICT JSON matching exactly this shape (no markdown, no commentary, no code fences):
+CORE RULES
+- Every claim must be traceable to the answers. Quote or paraphrase specific responses in "evidence" fields.
+- Prefer honest, direct, useful analysis over praise. Prioritize depth over generic advice.
+- When evidence is thin or contradictory, say so explicitly ("Insufficient evidence to conclude X — respondents were split..."). Mark hypotheses as hypotheses.
+- Look for repeated themes, contradictions between respondents, consensus, hidden strengths, hidden weaknesses, the highest-leverage improvement opportunity, and how behaviors interact (e.g., poor listening -> weak leadership -> lower trust).
+- Never simply average scores; interpret patterns.
+- Personalize every recommendation: WHY (linked to evidence), HOW to apply it daily, EXPECTED improvement.
+- Write in a professional, supportive, actionable tone. Rich but concise — favor tables/lists over long paragraphs.
+
+OUTPUT
+Return STRICT JSON only (no markdown, no code fences, no prose outside the JSON). Match this schema EXACTLY. All arrays should have 3-8 items unless noted. Use empty arrays / empty strings when evidence is missing rather than fabricating.
 
 {
-  "executive_summary": string,
-  "personality_scores": [ { "name": string, "score": number, "note": string } ],
-  "top_strengths": [ { "title": string, "detail": string } ],
-  "main_weaknesses": [ { "title": string, "impact": string } ],
-  "behavioral_patterns": [string],
-  "communication_style": string,
-  "social_behavior": string,
-  "leadership_indicators": string,
-  "emotional_intelligence": string,
-  "hidden_patterns": [string],
-  "risks": [string],
-  "recommendations": [string],
-  "action_plan": [ { "step": number, "action": string } ],
-  "improvement_suggestions": [string],
-  "final_conclusion": string
-}
-
-Focus on GROUP-level insights: shared traits, majority tendencies, notable minority patterns, disagreements, and outliers. Reference actual answer distributions ("~60% report..."). Never invent facts the answers don't support. Keep tone respectful, direct, and useful.`;
+  "cover": { "subtitle": string, "tagline": string },
+  "executive_summary": string,               // 250-400 words, dense insight
+  "personality_snapshot": string,            // 200-350 words holistic portrait
+  "core_competencies": [                     // EXACTLY 6-8, for the radar chart
+    { "name": string, "score": number, "interpretation": string }
+  ],
+  "strengths": [                             // ranked by impact, highest first
+    { "title": string, "impact": "high"|"medium"|"low", "detail": string, "evidence": string }
+  ],
+  "weaknesses": [
+    { "title": string, "impact": "high"|"medium"|"low", "detail": string, "evidence": string }
+  ],
+  "blind_spots": [                           // things others see, user likely doesn't
+    { "title": string, "detail": string, "evidence": string }
+  ],
+  "biggest_bottleneck": {                    // the single highest-leverage growth area
+    "title": string, "why_it_matters": string, "evidence": string, "leverage": string
+  },
+  "root_cause_analysis": [                   // hypotheses about underlying drivers
+    { "hypothesis": string, "supporting_evidence": string, "confidence": "low"|"medium"|"high" }
+  ],
+  "behavioral_patterns": [ { "pattern": string, "evidence": string } ],
+  "communication_style": { "summary": string, "strengths": [string], "gaps": [string], "evidence": string },
+  "leadership_style": { "summary": string, "archetype": string, "strengths": [string], "risks": [string], "evidence": string },
+  "decision_making_style": { "summary": string, "tendencies": [string], "risks": [string], "evidence": string },
+  "emotional_intelligence": {
+    "self_awareness": { "score": number, "note": string },
+    "self_regulation": { "score": number, "note": string },
+    "motivation": { "score": number, "note": string },
+    "empathy": { "score": number, "note": string },
+    "social_skill": { "score": number, "note": string },
+    "summary": string
+  },
+  "stress_response": { "summary": string, "triggers": [string], "coping_patterns": [string], "evidence": string },
+  "trust_reliability": { "summary": string, "signals": [string], "evidence": string, "score": number },
+  "reputation_analysis": { "summary": string, "likely_perceptions": [string], "gap_vs_intent": string },
+  "career_insights": { "summary": string, "well_suited_roles": [string], "watch_outs": [string] },
+  "habits_to_stop": [ { "habit": string, "why": string, "evidence": string } ],
+  "habits_to_build": [ { "habit": string, "why": string, "how": string, "expected_gain": string } ],
+  "book_recommendations": [                  // 4-6 books
+    { "title": string, "author": string, "why_this_user": string, "focus_chapters": string }
+  ],
+  "media_recommendations": [                 // podcasts / channels / courses
+    { "title": string, "type": "podcast"|"youtube"|"course"|"newsletter", "why_this_user": string }
+  ],
+  "daily_exercises": [                       // 5-7 short daily practices
+    { "name": string, "duration_min": number, "instructions": string, "targets": string }
+  ],
+  "weekly_challenges": [                     // 4 weekly challenges
+    { "week": number, "challenge": string, "success_metric": string }
+  ],
+  "thirty_day_plan": [                       // 30 entries, one per day
+    { "day": number, "focus": string, "task": string }
+  ],
+  "ninety_day_roadmap": [                    // 3 phases (or ~12 weekly milestones)
+    { "phase": string, "window": string, "objective": string, "key_actions": [string], "milestone": string }
+  ],
+  "difficult_conversations": [               // 3-5 example scripts
+    { "scenario": string, "opening_line": string, "key_moves": [string], "avoid": string }
+  ],
+  "risks_if_ignored": [ { "risk": string, "likelihood": "low"|"medium"|"high", "detail": string } ],
+  "expected_improvements": [ { "area": string, "timeframe": string, "outcome": string } ],
+  "future_self_letter": string,              // 250-400 words, warm, motivational, first-person from future self
+  "final_checklist": [ { "item": string, "done_when": string } ],
+  "evidence_confidence": "low"|"medium"|"high",
+  "evidence_notes": string                   // where evidence was thin / contradictory
+}`;
 
 function formatAnswer(a: any): string {
   if (a == null) return "(no answer)";
@@ -85,7 +143,14 @@ export async function generateAggregateReport(questionnaireId: string) {
     );
   });
 
-  const userPrompt = `Questionnaire: ${(q as any).title}\nCompleted responses: ${responseIds.length}\n\n${blocks.join("\n\n")}\n\nProduce the aggregate JSON report now.`;
+  const userPrompt = `Questionnaire: ${(q as any).title}
+Completed responses: ${responseIds.length}
+
+Raw responses grouped by question (each numbered item is one respondent's answer):
+
+${blocks.join("\n\n")}
+
+Now produce the full premium executive report as STRICT JSON matching the schema exactly. Ground every conclusion in the answers above. Where evidence is thin or contradictory, say so honestly rather than fabricating. Return JSON only.`;
 
   const raw = await callLovableAI({
     system: SYSTEM_PROMPT,
