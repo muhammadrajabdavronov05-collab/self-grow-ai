@@ -1,9 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { getMyRole } from "@/lib/admin.functions";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { Copy, BarChart3, XCircle, RefreshCw } from "lucide-react";
+import {
+  getMyRole,
+  listMyQuestionnaires,
+  closeQuestionnaire,
+  reopenQuestionnaire,
+  setInvitationTarget,
+} from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Insight" }] }),
@@ -12,7 +25,12 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function Dashboard() {
   const { user } = Route.useRouteContext();
+  const qc = useQueryClient();
   const getRole = useServerFn(getMyRole);
+  const fetchMine = useServerFn(listMyQuestionnaires);
+  const close = useServerFn(closeQuestionnaire);
+  const reopen = useServerFn(reopenQuestionnaire);
+  const setTarget = useServerFn(setInvitationTarget);
 
   const { data: roleData } = useQuery({
     queryKey: ["my-role", user.id],
@@ -21,39 +39,172 @@ function Dashboard() {
   });
   const isAdmin = roleData?.role === "admin";
 
+  const { data: mine } = useQuery({
+    queryKey: ["my-questionnaires", user.id],
+    queryFn: () => fetchMine(),
+    refetchInterval: 10000,
+  });
+  const items = mine?.questionnaires ?? [];
+
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Your questionnaires</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {isAdmin
-            ? "You have full administrator access plus every standard user feature. Jump into the admin console to build questionnaires or stay here for a quick overview."
-            : "Participants no longer need an account — anyone with a questionnaire link can answer anonymously."}
+            ? "Questionnaires assigned to you. Use the admin console to build new ones and assign them to other users."
+            : "Questionnaires an administrator has assigned to you. Share the link, monitor anonymous responses, then end the collection to receive your AI report."}
         </p>
       </div>
-      <Card>
-        <CardContent className="flex flex-col items-center py-16 text-center">
-          <div className="mb-4 h-12 w-12 rounded-full bg-muted" />
-          <h3 className="font-medium">
-            {isAdmin ? "Everything is at your fingertips" : "Welcome to Insight"}
-          </h3>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            {isAdmin
-              ? "Manage questionnaires, invite participants, close collections, and download AI reports from the admin console."
-              : "There's nothing to do here yet. If you were invited to a questionnaire, open the link that was shared with you."}
-          </p>
-          <div className="mt-4 flex gap-2">
+
+      {items.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center py-16 text-center">
+            <div className="mb-4 h-12 w-12 rounded-full bg-muted" />
+            <h3 className="font-medium">Nothing assigned yet</h3>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              When an administrator assigns a questionnaire to your account, it will appear here.
+            </p>
             {isAdmin && (
-              <Link to="/admin">
-                <Button>Open admin console</Button>
-              </Link>
+              <div className="mt-4">
+                <Link to="/admin">
+                  <Button>Open admin console</Button>
+                </Link>
+              </div>
             )}
-            <Link to="/">
-              <Button variant="outline">Back home</Button>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-3">
+          {items.map((q: any) => (
+            <MyQuestionnaireCard
+              key={q.id}
+              q={q}
+              onClose={async () => {
+                if (!confirm("End this questionnaire? No new responses will be accepted and your AI report will be generated now.")) return;
+                const t = toast.loading("Ending and generating your AI report…");
+                try {
+                  await close({ data: { questionnaireId: q.id } });
+                  toast.success("Report is ready.", { id: t });
+                  qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Failed", { id: t });
+                }
+              }}
+              onReopen={async () => {
+                try {
+                  await reopen({ data: { questionnaireId: q.id } });
+                  qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
+                  toast.success("Reopened.");
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Failed");
+                }
+              }}
+              onSetTarget={async (target: number) => {
+                try {
+                  await setTarget({ data: { questionnaireId: q.id, target } });
+                  qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Failed");
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget }: any) {
+  const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
+  const publicBase =
+    (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, "") ||
+    (typeof window !== "undefined" ? window.location.origin : "");
+  const shareUrl = `${publicBase}/q/${q.share_token}`;
+  const target = q.invitation_target ?? 0;
+  const completed = q.completed_responses ?? 0;
+  const total = q.total_responses ?? 0;
+  const inProgress = Math.max(0, total - completed);
+  const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
+  const isClosed = q.status === "closed";
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="font-medium">{q.title}</p>
+              <Badge variant={isClosed ? "secondary" : "default"}>{isClosed ? "Closed" : "Active"}</Badge>
+              <span className="text-xs text-muted-foreground">{q.question_count} questions</span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Created {new Date(q.created_at).toLocaleDateString()}
+              {q.expires_at ? <> · expires {new Date(q.expires_at).toLocaleDateString()}</> : null}
+            </p>
+            {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {isClosed ? (
+              <>
+                <Link to="/report/$questionnaireId" params={{ questionnaireId: q.id }}>
+                  <Button size="sm"><BarChart3 className="mr-2 h-4 w-4" /> View report</Button>
+                </Link>
+                <Button size="sm" variant="outline" onClick={onReopen}>
+                  <RefreshCw className="mr-2 h-4 w-4" /> Reopen
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="destructive" onClick={onClose}>
+                <XCircle className="mr-2 h-4 w-4" /> End & get report
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="max-w-md truncate rounded bg-muted px-2 py-1 text-xs">{shareUrl}</code>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              navigator.clipboard.writeText(shareUrl);
+              toast.success("Share link copied");
+            }}
+          >
+            <Copy className="mr-2 h-4 w-4" /> Copy link
+          </Button>
+        </div>
+
+        <div className="grid gap-3 rounded-lg border border-border p-3 md:grid-cols-[1fr_auto]">
+          <div>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="text-muted-foreground">
+                {completed} completed · {inProgress} in progress{target > 0 ? ` · target ${target}` : ""}
+              </span>
+              <span className="font-medium">
+                {target > 0 ? `${percent}%` : `${completed} responses`}
+              </span>
+            </div>
+            <Progress value={target > 0 ? percent : Math.min(100, completed * 5)} className="h-2" />
+          </div>
+          <div className="flex items-end gap-2">
+            <div className="w-28">
+              <Label className="text-xs">Target</Label>
+              <Input
+                type="number"
+                min={0}
+                value={targetInput}
+                onChange={(e) => setTargetInput(e.target.value)}
+              />
+            </div>
+            <Button size="sm" variant="outline" onClick={() => onSetTarget(Number(targetInput) || 0)}>
+              Save
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
