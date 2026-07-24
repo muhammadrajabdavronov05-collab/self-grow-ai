@@ -36,9 +36,7 @@ export const Route = createFileRoute("/api/public/response/start")({
             questionnaire_id: q.id,
             creator_id: q.created_by,
             session_token: sessionToken,
-            meta: {
-              ua: request.headers.get("user-agent") ?? "",
-            },
+            meta: {},
           })
           .select("id, session_token")
           .single();
