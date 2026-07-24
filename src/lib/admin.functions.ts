@@ -201,7 +201,7 @@ export const listQuestionnaires = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("questionnaires")
-      .select("*, questionnaire_questions(count), responses(count), assignee:profiles!questionnaires_assigned_to_fkey(id, email, full_name)")
+      .select("*, questionnaire_questions(count), responses(count)")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     // Fetch completed counts separately
@@ -217,11 +217,23 @@ export const listQuestionnaires = createServerFn({ method: "GET" })
         completedMap.set(r.questionnaire_id, (completedMap.get(r.questionnaire_id) ?? 0) + 1);
       });
     }
+    const assigneeIds = Array.from(
+      new Set((data ?? []).map((q: any) => q.assigned_to).filter(Boolean)),
+    );
+    const assigneeMap = new Map<string, { id: string; email: string | null; full_name: string | null }>();
+    if (assigneeIds.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, email, full_name")
+        .in("id", assigneeIds);
+      (profs ?? []).forEach((p: any) => assigneeMap.set(p.id, p));
+    }
     const enriched = (data ?? []).map((q: any) => ({
       ...q,
       total_responses: q.responses?.[0]?.count ?? 0,
       completed_responses: completedMap.get(q.id) ?? 0,
       question_count: q.questionnaire_questions?.[0]?.count ?? 0,
+      assignee: q.assigned_to ? assigneeMap.get(q.assigned_to) ?? null : null,
     }));
     return { questionnaires: enriched };
   });
