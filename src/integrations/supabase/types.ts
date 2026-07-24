@@ -138,10 +138,12 @@ export type Database = {
       }
       questionnaires: {
         Row: {
+          assigned_to: string | null
           closed_at: string | null
           created_at: string
           created_by: string | null
           description: string | null
+          expires_at: string | null
           id: string
           invitation_target: number
           share_token: string
@@ -149,10 +151,12 @@ export type Database = {
           title: string
         }
         Insert: {
+          assigned_to?: string | null
           closed_at?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
+          expires_at?: string | null
           id?: string
           invitation_target?: number
           share_token: string
@@ -160,10 +164,12 @@ export type Database = {
           title: string
         }
         Update: {
+          assigned_to?: string | null
           closed_at?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
+          expires_at?: string | null
           id?: string
           invitation_target?: number
           share_token?: string
