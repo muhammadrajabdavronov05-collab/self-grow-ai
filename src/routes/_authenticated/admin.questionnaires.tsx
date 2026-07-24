@@ -9,6 +9,7 @@ import {
   reopenQuestionnaire,
   deleteQuestionnaire,
   setInvitationTarget,
+  searchUsers,
 } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
 } from "@/components/ui/dialog";
 import { useState } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { Copy, BarChart3, XCircle, RefreshCw, Trash2 } from "lucide-react";
 
@@ -38,6 +40,7 @@ function QuestionnairesAdmin() {
   const reopen = useServerFn(reopenQuestionnaire);
   const del = useServerFn(deleteQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
+  const search = useServerFn(searchUsers);
 
   const { data: qData } = useQuery({
     queryKey: ["admin-questionnaires"],
@@ -54,13 +57,41 @@ function QuestionnairesAdmin() {
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [assignedTo, setAssignedTo] = useState<{ id: string; label: string } | null>(null);
+  const [userQuery, setUserQuery] = useState("");
+  const [userResults, setUserResults] = useState<Array<{ id: string; email: string | null; full_name: string | null }>>([]);
+  const [expiresAt, setExpiresAt] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(async () => {
+      try {
+        const r = await search({ data: { query: userQuery } });
+        setUserResults(r.users);
+      } catch { /* ignore */ }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [userQuery, open, search]);
 
   async function handleCreate() {
+    if (!assignedTo) {
+      toast.error("Please assign the questionnaire to a registered user.");
+      return;
+    }
     setBusy(true);
     try {
-      await create({ data: { title, description, questionIds: Array.from(selected) } });
+      await create({
+        data: {
+          title,
+          description,
+          questionIds: Array.from(selected),
+          assignedTo: assignedTo.id,
+          expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        },
+      });
       toast.success("Questionnaire created");
       setOpen(false); setTitle(""); setDescription(""); setSelected(new Set());
+      setAssignedTo(null); setUserQuery(""); setExpiresAt("");
       qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
     } catch (e: any) {
       toast.error(e?.message ?? "Failed");
@@ -87,6 +118,46 @@ function QuestionnairesAdmin() {
                 <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
               <div className="space-y-2">
+                <Label>Assign to registered user *</Label>
+                {assignedTo ? (
+                  <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+                    <span>{assignedTo.label}</span>
+                    <Button size="sm" variant="ghost" onClick={() => setAssignedTo(null)}>Change</Button>
+                  </div>
+                ) : (
+                  <>
+                    <Input
+                      placeholder="Search by email or full name"
+                      value={userQuery}
+                      onChange={(e) => setUserQuery(e.target.value)}
+                    />
+                    <div className="max-h-40 overflow-y-auto rounded-md border border-border">
+                      {userResults.length === 0 && (
+                        <p className="p-3 text-xs text-muted-foreground">No matches. Type to search registered users.</p>
+                      )}
+                      {userResults.map((u) => (
+                        <button
+                          key={u.id}
+                          type="button"
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-accent"
+                          onClick={() => setAssignedTo({
+                            id: u.id,
+                            label: u.full_name ? `${u.full_name} (${u.email ?? "—"})` : (u.email ?? u.id),
+                          })}
+                        >
+                          <span>{u.full_name ?? "(no name)"}</span>
+                          <span className="text-xs text-muted-foreground">{u.email}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>Expires at (optional)</Label>
+                <Input type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+              </div>
+              <div className="space-y-2">
                 <Label>Select questions ({selected.size} selected)</Label>
                 <div className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-border p-2">
                   {(qsData?.questions ?? []).map((q: any) => (
@@ -109,7 +180,7 @@ function QuestionnairesAdmin() {
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button onClick={handleCreate} disabled={busy || !title.trim() || selected.size === 0}>
+              <Button onClick={handleCreate} disabled={busy || !title.trim() || selected.size === 0 || !assignedTo}>
                 {busy ? "Creating…" : "Create"}
               </Button>
             </DialogFooter>
@@ -168,6 +239,10 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
   const total = q.total_responses ?? 0;
   const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
   const isClosed = q.status === "closed";
+  const assignee = q.assignee;
+  const assigneeLabel = assignee
+    ? (assignee.full_name || assignee.email || "unassigned")
+    : "unassigned";
 
   return (
     <Card>
@@ -179,6 +254,10 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
               <Badge variant={isClosed ? "secondary" : "default"}>{q.status}</Badge>
               <span className="text-xs text-muted-foreground">{q.question_count} questions</span>
             </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Assigned to <span className="font-medium text-foreground">{assigneeLabel}</span>
+              {q.expires_at ? <> · expires {new Date(q.expires_at).toLocaleDateString()}</> : null}
+            </p>
             {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
           </div>
           <div className="flex flex-wrap gap-1">
