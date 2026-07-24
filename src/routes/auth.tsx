@@ -39,18 +39,27 @@ function AuthPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      toast.error("Please enter your email and password.");
+      return;
+    }
+    if (mode === "signup" && password.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
     setBusy(true);
     try {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          email, password,
-          options: { emailRedirectTo: window.location.origin, data: { full_name: fullName || email } },
+          email: trimmedEmail, password,
+          options: { emailRedirectTo: window.location.origin, data: { full_name: fullName.trim() || trimmedEmail } },
         });
         if (error) throw error;
 
         let session = data.session;
         if (!session) {
-          const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
+          const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
           if (signInErr) {
             toast.success("Account created successfully. Please sign in.");
             setMode("signin"); setPassword(""); return;
@@ -60,10 +69,15 @@ function AuthPage() {
         toast.success("Account created successfully.");
         if (session) await routeByRole(getRole, navigate);
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const { data, error } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
+        if (error) {
+          throw new Error("Incorrect email or password.");
+        }
+        if (!data.session) {
+          throw new Error("Incorrect email or password.");
+        }
         toast.success("Signed in.");
-        if (data.session) await routeByRole(getRole, navigate);
+        await routeByRole(getRole, navigate);
       }
     } catch (err: any) {
       toast.error(err?.message ?? "Something went wrong.");
