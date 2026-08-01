@@ -10,6 +10,7 @@ import {
   deleteQuestionnaire,
   setInvitationTarget,
   searchUsers,
+  listTemplates,
 } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ function QuestionnairesAdmin() {
   const del = useServerFn(deleteQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
   const search = useServerFn(searchUsers);
+  const fetchTemplates = useServerFn(listTemplates);
 
   const { data: qData } = useQuery({
     queryKey: ["admin-questionnaires"],
@@ -50,6 +52,10 @@ function QuestionnairesAdmin() {
   const { data: qsData } = useQuery({
     queryKey: ["admin-questions"],
     queryFn: () => fetchQuestions(),
+  });
+  const { data: tplData } = useQuery({
+    queryKey: ["admin-templates"],
+    queryFn: () => fetchTemplates(),
   });
 
   const [open, setOpen] = useState(false);
@@ -61,6 +67,28 @@ function QuestionnairesAdmin() {
   const [userQuery, setUserQuery] = useState("");
   const [userResults, setUserResults] = useState<Array<{ id: string; email: string | null; full_name: string | null }>>([]);
   const [expiresAt, setExpiresAt] = useState("");
+  const [selectedTemplates, setSelectedTemplates] = useState<Set<string>>(new Set());
+  const [questionSearch, setQuestionSearch] = useState("");
+
+  function toggleTemplate(tpl: any, on: boolean) {
+    const nextTpl = new Set(selectedTemplates);
+    const nextSel = new Set(selected);
+    const ids = (tpl.questions ?? []).map((q: any) => q.id);
+    if (on) {
+      nextTpl.add(tpl.id);
+      ids.forEach((id: string) => nextSel.add(id));
+    } else {
+      nextTpl.delete(tpl.id);
+      // Keep questions still covered by another selected template.
+      const keep = new Set<string>();
+      (tplData?.templates ?? []).forEach((t: any) => {
+        if (t.id !== tpl.id && nextTpl.has(t.id)) (t.questions ?? []).forEach((q: any) => keep.add(q.id));
+      });
+      ids.forEach((id: string) => { if (!keep.has(id)) nextSel.delete(id); });
+    }
+    setSelectedTemplates(nextTpl);
+    setSelected(nextSel);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -91,6 +119,7 @@ function QuestionnairesAdmin() {
       });
       toast.success("Questionnaire created");
       setOpen(false); setTitle(""); setDescription(""); setSelected(new Set());
+      setSelectedTemplates(new Set()); setQuestionSearch("");
       setAssignedTo(null); setUserQuery(""); setExpiresAt("");
       qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
     } catch (e: any) {
@@ -159,8 +188,38 @@ function QuestionnairesAdmin() {
               </div>
               <div className="space-y-2">
                 <Label>Select questions ({selected.size} selected)</Label>
+                <p className="text-xs text-muted-foreground">
+                  Pick one or more templates to load their questions instantly, then fine-tune below.
+                </p>
+                <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+                  {(tplData?.templates ?? []).map((t: any) => (
+                    <label key={t.id} className="flex items-center gap-2 rounded p-2 hover:bg-accent">
+                      <Checkbox
+                        checked={selectedTemplates.has(t.id)}
+                        onCheckedChange={(v) => toggleTemplate(t, Boolean(v))}
+                      />
+                      <span className="text-sm">{t.name}</span>
+                      <span className="text-xs text-muted-foreground">{t.question_count} questions</span>
+                    </label>
+                  ))}
+                  {(tplData?.templates ?? []).length === 0 && (
+                    <p className="p-3 text-xs text-muted-foreground">
+                      No templates yet. Create some on the Question Templates page to speed this up.
+                    </p>
+                  )}
+                </div>
+                <Input
+                  placeholder="Search questions…"
+                  value={questionSearch}
+                  onChange={(e) => setQuestionSearch(e.target.value)}
+                />
                 <div className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-border p-2">
-                  {(qsData?.questions ?? []).map((q: any) => (
+                  {(qsData?.questions ?? [])
+                    .filter((q: any) =>
+                      !questionSearch.trim() ||
+                      q.prompt.toLowerCase().includes(questionSearch.trim().toLowerCase()),
+                    )
+                    .map((q: any) => (
                     <label key={q.id} className="flex items-start gap-2 rounded p-2 hover:bg-accent">
                       <Checkbox
                         checked={selected.has(q.id)}

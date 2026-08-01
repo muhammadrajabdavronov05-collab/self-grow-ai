@@ -449,3 +449,255 @@ export const adminStats = createServerFn({ method: "GET" })
       totalReports: reps.count ?? 0,
     };
   });
+// -------- Categories --------
+
+export const deleteCategory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; moveToCategoryId?: string | null }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { count, error: cErr } = await supabaseAdmin
+      .from("questions")
+      .select("id", { count: "exact", head: true })
+      .eq("category_id", data.id);
+    if (cErr) throw new Error(cErr.message);
+    const questionCount = count ?? 0;
+    if (questionCount > 0) {
+      if (data.moveToCategoryId === undefined) {
+        throw new Error(
+          `This category still contains ${questionCount} question(s). Choose where to move them first.`,
+        );
+      }
+      const target = data.moveToCategoryId ?? null;
+      if (target === data.id) throw new Error("Choose a different target category.");
+      const { error: mErr } = await supabaseAdmin
+        .from("questions")
+        .update({ category_id: target })
+        .eq("category_id", data.id);
+      if (mErr) throw new Error(mErr.message);
+    }
+    const { error } = await supabaseAdmin.from("question_categories").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, moved: questionCount };
+  });
+
+export const categoryUsage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("questions").select("category_id");
+    if (error) throw new Error(error.message);
+    const counts: Record<string, number> = {};
+    (data ?? []).forEach((q: any) => {
+      if (q.category_id) counts[q.category_id] = (counts[q.category_id] ?? 0) + 1;
+    });
+    return { counts };
+  });
+
+// -------- Question packs --------
+
+export const listPacks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: packs }, { data: questions }, { data: categories }] = await Promise.all([
+      supabaseAdmin.from("question_packs").select("*").order("sort_order").order("name"),
+      supabaseAdmin
+        .from("questions")
+        .select("*, question_categories(name)")
+        .order("sort_order"),
+      supabaseAdmin.from("question_categories").select("*").order("sort_order"),
+    ]);
+    return {
+      packs: packs ?? [],
+      questions: questions ?? [],
+      categories: categories ?? [],
+    };
+  });
+
+export const upsertPack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id?: string; name: string; description?: string | null; sort_order?: number }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const name = (data.name ?? "").trim();
+    if (!name) throw new Error("Pack name is required.");
+    const payload: any = {
+      name,
+      description: data.description ?? null,
+      sort_order: data.sort_order ?? 0,
+    };
+    if (data.id) payload.id = data.id;
+    const { data: row, error } = await supabaseAdmin
+      .from("question_packs")
+      .upsert(payload)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { pack: row };
+  });
+
+export const deletePack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Questions are preserved; they simply return to the ungrouped list.
+    const { error } = await supabaseAdmin.from("question_packs").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// Assign (or unassign with packId: null) questions to a single pack.
+export const setQuestionsPack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { packId: string | null; questionIds: string[] }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!data.questionIds?.length) return { ok: true, updated: 0 };
+    const { error } = await supabaseAdmin
+      .from("questions")
+      .update({ pack_id: data.packId })
+      .in("id", data.questionIds);
+    if (error) throw new Error(error.message);
+    return { ok: true, updated: data.questionIds.length };
+  });
+
+// -------- Question templates --------
+
+export const listTemplates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: templates }, { data: tplPacks }, { data: tplQuestions }, { data: packs }, { data: questions }] =
+      await Promise.all([
+        supabaseAdmin.from("question_templates").select("*").order("created_at", { ascending: false }),
+        supabaseAdmin.from("question_template_packs").select("*").order("sort_order"),
+        supabaseAdmin.from("question_template_questions").select("*").order("sort_order"),
+        supabaseAdmin.from("question_packs").select("*").order("sort_order").order("name"),
+        supabaseAdmin.from("questions").select("id, prompt, type, pack_id, category_id, enabled, sort_order").order("sort_order"),
+      ]);
+    const questionsById = new Map((questions ?? []).map((q: any) => [q.id, q]));
+    const byPack = new Map<string, any[]>();
+    (questions ?? []).forEach((q: any) => {
+      if (!q.pack_id) return;
+      const arr = byPack.get(q.pack_id) ?? [];
+      arr.push(q);
+      byPack.set(q.pack_id, arr);
+    });
+    const enriched = (templates ?? []).map((t: any) => {
+      const packIds = (tplPacks ?? []).filter((r: any) => r.template_id === t.id).map((r: any) => r.pack_id);
+      const manualIds = (tplQuestions ?? []).filter((r: any) => r.template_id === t.id).map((r: any) => r.question_id);
+      const resolved = new Map<string, any>();
+      packIds.forEach((pid: string) => (byPack.get(pid) ?? []).forEach((q: any) => resolved.set(q.id, q)));
+      manualIds.forEach((qid: string) => {
+        const q = questionsById.get(qid);
+        if (q) resolved.set(qid, q);
+      });
+      return {
+        ...t,
+        pack_ids: packIds,
+        manual_question_ids: manualIds,
+        questions: Array.from(resolved.values()),
+        question_count: resolved.size,
+      };
+    });
+    return { templates: enriched, packs: packs ?? [], questions: questions ?? [] };
+  });
+
+export const upsertTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    id?: string;
+    name: string;
+    description?: string | null;
+    packIds: string[];
+    questionIds: string[];
+    excludedQuestionIds?: string[];
+  }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const name = (data.name ?? "").trim();
+    if (!name) throw new Error("Template name is required.");
+    const payload: any = { name, description: data.description ?? null };
+    if (data.id) payload.id = data.id;
+    else payload.created_by = context.userId;
+    const { data: tpl, error } = await supabaseAdmin
+      .from("question_templates")
+      .upsert(payload)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin.from("question_template_packs").delete().eq("template_id", tpl.id);
+    await supabaseAdmin.from("question_template_questions").delete().eq("template_id", tpl.id);
+
+    if (data.packIds?.length) {
+      const { error: pErr } = await supabaseAdmin.from("question_template_packs").insert(
+        data.packIds.map((pid, i) => ({ template_id: tpl.id, pack_id: pid, sort_order: i })),
+      );
+      if (pErr) throw new Error(pErr.message);
+    }
+    if (data.questionIds?.length) {
+      const { error: qErr } = await supabaseAdmin.from("question_template_questions").insert(
+        data.questionIds.map((qid, i) => ({ template_id: tpl.id, question_id: qid, sort_order: i })),
+      );
+      if (qErr) throw new Error(qErr.message);
+    }
+    return { template: tpl };
+  });
+
+export const duplicateTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: src, error } = await supabaseAdmin
+      .from("question_templates")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!src) throw new Error("Template not found.");
+    const { data: copy, error: cErr } = await supabaseAdmin
+      .from("question_templates")
+      .insert({ name: `${src.name} (copy)`, description: src.description, created_by: context.userId })
+      .select()
+      .single();
+    if (cErr) throw new Error(cErr.message);
+    const [{ data: packs }, { data: qs }] = await Promise.all([
+      supabaseAdmin.from("question_template_packs").select("pack_id, sort_order").eq("template_id", data.id),
+      supabaseAdmin.from("question_template_questions").select("question_id, sort_order").eq("template_id", data.id),
+    ]);
+    if (packs?.length) {
+      await supabaseAdmin.from("question_template_packs").insert(
+        packs.map((r: any) => ({ template_id: copy.id, pack_id: r.pack_id, sort_order: r.sort_order })),
+      );
+    }
+    if (qs?.length) {
+      await supabaseAdmin.from("question_template_questions").insert(
+        qs.map((r: any) => ({ template_id: copy.id, question_id: r.question_id, sort_order: r.sort_order })),
+      );
+    }
+    return { template: copy };
+  });
+
+export const deleteTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("question_templates").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

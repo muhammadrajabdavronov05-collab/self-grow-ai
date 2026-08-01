@@ -16,7 +16,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
 function AdminLayout() {
   const tabs = [
     { to: "/admin", label: "Overview" },
+    { to: "/admin/categories", label: "Categories" },
     { to: "/admin/questions", label: "Questions" },
+    { to: "/admin/packs", label: "Question Packs" },
+    { to: "/admin/templates", label: "Question Templates" },
     { to: "/admin/questionnaires", label: "Questionnaires" },
     { to: "/admin/users", label: "Users" },
   ];
