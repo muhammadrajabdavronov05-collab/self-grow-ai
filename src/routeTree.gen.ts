@@ -18,8 +18,10 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedReportQuestionnaireIdRouteImport } from './routes/_authenticated/report.$questionnaireId'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
+import { Route as AuthenticatedAdminTemplatesRouteImport } from './routes/_authenticated/admin.templates'
 import { Route as AuthenticatedAdminQuestionsRouteImport } from './routes/_authenticated/admin.questions'
 import { Route as AuthenticatedAdminQuestionnairesRouteImport } from './routes/_authenticated/admin.questionnaires'
+import { Route as AuthenticatedAdminPacksRouteImport } from './routes/_authenticated/admin.packs'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin.categories'
 import { Route as ApiPublicResponseSubmitRouteImport } from './routes/api/public/response.submit'
 import { Route as ApiPublicResponseStartRouteImport } from './routes/api/public/response.start'
@@ -71,6 +73,12 @@ const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminTemplatesRoute =
+  AuthenticatedAdminTemplatesRouteImport.update({
+    id: '/templates',
+    path: '/templates',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminQuestionsRoute =
   AuthenticatedAdminQuestionsRouteImport.update({
     id: '/questions',
@@ -83,6 +91,11 @@ const AuthenticatedAdminQuestionnairesRoute =
     path: '/questionnaires',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminPacksRoute = AuthenticatedAdminPacksRouteImport.update({
+  id: '/packs',
+  path: '/packs',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminCategoriesRoute =
   AuthenticatedAdminCategoriesRouteImport.update({
     id: '/categories',
@@ -117,8 +130,10 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/q/$token': typeof QTokenRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/admin/packs': typeof AuthenticatedAdminPacksRoute
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
+  '/admin/templates': typeof AuthenticatedAdminTemplatesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/report/$questionnaireId': typeof AuthenticatedReportQuestionnaireIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
@@ -133,8 +148,10 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/q/$token': typeof QTokenRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/admin/packs': typeof AuthenticatedAdminPacksRoute
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
+  '/admin/templates': typeof AuthenticatedAdminTemplatesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/report/$questionnaireId': typeof AuthenticatedReportQuestionnaireIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
@@ -152,8 +169,10 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/q/$token': typeof QTokenRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/_authenticated/admin/packs': typeof AuthenticatedAdminPacksRoute
   '/_authenticated/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/_authenticated/admin/questions': typeof AuthenticatedAdminQuestionsRoute
+  '/_authenticated/admin/templates': typeof AuthenticatedAdminTemplatesRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/report/$questionnaireId': typeof AuthenticatedReportQuestionnaireIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
@@ -171,8 +190,10 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/q/$token'
     | '/admin/categories'
+    | '/admin/packs'
     | '/admin/questionnaires'
     | '/admin/questions'
+    | '/admin/templates'
     | '/admin/users'
     | '/report/$questionnaireId'
     | '/admin/'
@@ -187,8 +208,10 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/q/$token'
     | '/admin/categories'
+    | '/admin/packs'
     | '/admin/questionnaires'
     | '/admin/questions'
+    | '/admin/templates'
     | '/admin/users'
     | '/report/$questionnaireId'
     | '/admin'
@@ -205,8 +228,10 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/q/$token'
     | '/_authenticated/admin/categories'
+    | '/_authenticated/admin/packs'
     | '/_authenticated/admin/questionnaires'
     | '/_authenticated/admin/questions'
+    | '/_authenticated/admin/templates'
     | '/_authenticated/admin/users'
     | '/_authenticated/report/$questionnaireId'
     | '/_authenticated/admin/'
@@ -292,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/templates': {
+      id: '/_authenticated/admin/templates'
+      path: '/templates'
+      fullPath: '/admin/templates'
+      preLoaderRoute: typeof AuthenticatedAdminTemplatesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/questions': {
       id: '/_authenticated/admin/questions'
       path: '/questions'
@@ -304,6 +336,13 @@ declare module '@tanstack/react-router' {
       path: '/questionnaires'
       fullPath: '/admin/questionnaires'
       preLoaderRoute: typeof AuthenticatedAdminQuestionnairesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/packs': {
+      id: '/_authenticated/admin/packs'
+      path: '/packs'
+      fullPath: '/admin/packs'
+      preLoaderRoute: typeof AuthenticatedAdminPacksRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/categories': {
@@ -346,16 +385,20 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
+  AuthenticatedAdminPacksRoute: typeof AuthenticatedAdminPacksRoute
   AuthenticatedAdminQuestionnairesRoute: typeof AuthenticatedAdminQuestionnairesRoute
   AuthenticatedAdminQuestionsRoute: typeof AuthenticatedAdminQuestionsRoute
+  AuthenticatedAdminTemplatesRoute: typeof AuthenticatedAdminTemplatesRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
+  AuthenticatedAdminPacksRoute: AuthenticatedAdminPacksRoute,
   AuthenticatedAdminQuestionnairesRoute: AuthenticatedAdminQuestionnairesRoute,
   AuthenticatedAdminQuestionsRoute: AuthenticatedAdminQuestionsRoute,
+  AuthenticatedAdminTemplatesRoute: AuthenticatedAdminTemplatesRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }

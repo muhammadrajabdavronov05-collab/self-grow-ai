@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listQuestions, upsertQuestion, deleteQuestion, upsertCategory } from "@/lib/admin.functions";
+import { listQuestions, upsertQuestion, deleteQuestion, listPacks, setQuestionsPack } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,11 +10,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Trash2, Pencil } from "lucide-react";
+import { Trash2, Pencil, FolderInput } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/questions")({
+  head: () => ({
+    meta: [
+      { title: "Question Bank — Insight Admin" },
+      { name: "description", content: "Create and edit assessment questions. Ungrouped questions appear here until you file them into a question pack." },
+      { property: "og:title", content: "Question Bank — Insight Admin" },
+      { property: "og:description", content: "Create and edit assessment questions in the Insight question bank." },
+    ],
+  }),
   component: QuestionsAdmin,
 });
 
@@ -34,51 +42,74 @@ function QuestionsAdmin() {
   const fetchList = useServerFn(listQuestions);
   const save = useServerFn(upsertQuestion);
   const del = useServerFn(deleteQuestion);
-  const saveCat = useServerFn(upsertCategory);
+  const fetchPacks = useServerFn(listPacks);
+  const assignPack = useServerFn(setQuestionsPack);
 
   const { data } = useQuery({ queryKey: ["admin-questions"], queryFn: () => fetchList() });
+  const { data: packData } = useQuery({ queryKey: ["admin-packs"], queryFn: () => fetchPacks() });
 
-  const [newCat, setNewCat] = useState("");
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("__all__");
+  const [typeFilter, setTypeFilter] = useState("__all__");
 
-  async function handleAddCat(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newCat.trim()) return;
-    try {
-      await saveCat({ data: { name: newCat.trim() } });
-      setNewCat("");
-      qc.invalidateQueries({ queryKey: ["admin-questions"] });
-      toast.success("Category added");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed");
-    }
+  const packs = packData?.packs ?? [];
+
+  function invalidate() {
+    qc.invalidateQueries({ queryKey: ["admin-questions"] });
+    qc.invalidateQueries({ queryKey: ["admin-packs"] });
+    qc.invalidateQueries({ queryKey: ["admin-templates"] });
+    qc.invalidateQueries({ queryKey: ["admin-category-usage"] });
   }
+
+  const allQuestions = data?.questions ?? [];
+  // The main Questions page only shows questions that are not filed into a pack.
+  const ungrouped = useMemo(() => allQuestions.filter((q: any) => !q.pack_id), [allQuestions]);
+  const types = useMemo(() => Array.from(new Set(allQuestions.map((q: any) => q.type))), [allQuestions]);
+  const visible = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return ungrouped.filter((q: any) => {
+      if (s && !q.prompt.toLowerCase().includes(s)) return false;
+      if (categoryFilter !== "__all__" && q.category_id !== categoryFilter) return false;
+      if (typeFilter !== "__all__" && q.type !== typeFilter) return false;
+      return true;
+    });
+  }, [ungrouped, search, categoryFilter, typeFilter]);
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-medium">Ungrouped questions ({ungrouped.length})</h2>
+          <p className="text-sm text-muted-foreground">
+            {allQuestions.length - ungrouped.length} question(s) live inside packs — manage those on the Question Packs page.
+          </p>
+        </div>
+        <QuestionDialog categories={data?.categories ?? []} onSaved={invalidate} />
+      </div>
+
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Categories</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="mb-3 flex flex-wrap gap-2">
-            {(data?.categories ?? []).map((c: any) => (
-              <Badge key={c.id} variant="secondary">{c.name}</Badge>
-            ))}
-          </div>
-          <form onSubmit={handleAddCat} className="flex gap-2">
-            <Input placeholder="New category name" value={newCat} onChange={(e) => setNewCat(e.target.value)} />
-            <Button type="submit">Add category</Button>
-          </form>
+        <CardHeader><CardTitle className="text-base">Search &amp; filter</CardTitle></CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-3">
+          <Input placeholder="Search prompts…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger><SelectValue placeholder="All categories" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All categories</SelectItem>
+              {(data?.categories ?? []).map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger><SelectValue placeholder="All types" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All types</SelectItem>
+              {types.map((t: any) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium">Questions ({data?.questions?.length ?? 0})</h2>
-        <QuestionDialog categories={data?.categories ?? []} onSaved={() => qc.invalidateQueries({ queryKey: ["admin-questions"] })} />
-      </div>
-
       <div className="space-y-2">
-        {(data?.questions ?? []).map((q: any) => (
+        {visible.map((q: any) => (
           <Card key={q.id}>
             <CardContent className="flex items-start justify-between gap-4 py-4">
               <div className="flex-1">
@@ -95,10 +126,33 @@ function QuestionsAdmin() {
                 )}
               </div>
               <div className="flex gap-1">
+                {packs.length > 0 && (
+                  <Select
+                    value="__none__"
+                    onValueChange={async (packId) => {
+                      if (packId === "__none__") return;
+                      try {
+                        await assignPack({ data: { packId, questionIds: [q.id] } });
+                        toast.success("Moved into pack");
+                        invalidate();
+                      } catch (e: any) {
+                        toast.error(e?.message ?? "Failed");
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="h-9 w-9 justify-center p-0" aria-label="Move to pack">
+                      <FolderInput className="h-4 w-4" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Move to pack…</SelectItem>
+                      {packs.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )}
                 <QuestionDialog
                   question={q}
                   categories={data?.categories ?? []}
-                  onSaved={() => qc.invalidateQueries({ queryKey: ["admin-questions"] })}
+                  onSaved={invalidate}
                 />
                 <Button
                   variant="ghost"
@@ -107,7 +161,7 @@ function QuestionsAdmin() {
                     if (!confirm("Delete this question?")) return;
                     try {
                       await del({ data: { id: q.id } });
-                      qc.invalidateQueries({ queryKey: ["admin-questions"] });
+                      invalidate();
                     } catch (e: any) {
                       toast.error(e?.message ?? "Failed");
                     }
@@ -119,8 +173,12 @@ function QuestionsAdmin() {
             </CardContent>
           </Card>
         ))}
-        {(data?.questions ?? []).length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">No questions yet. Add your first question to build a 50-question assessment.</p>
+        {visible.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            {ungrouped.length === 0
+              ? "No ungrouped questions. Add a question, or manage existing ones inside Question Packs."
+              : "No questions match your search."}
+          </p>
         )}
       </div>
     </div>
