@@ -10,6 +10,7 @@ import {
   deleteQuestionnaire,
   setInvitationTarget,
   searchUsers,
+  listTemplates,
 } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ function QuestionnairesAdmin() {
   const del = useServerFn(deleteQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
   const search = useServerFn(searchUsers);
+  const fetchTemplates = useServerFn(listTemplates);
 
   const { data: qData } = useQuery({
     queryKey: ["admin-questionnaires"],
@@ -50,6 +52,10 @@ function QuestionnairesAdmin() {
   const { data: qsData } = useQuery({
     queryKey: ["admin-questions"],
     queryFn: () => fetchQuestions(),
+  });
+  const { data: tplData } = useQuery({
+    queryKey: ["admin-templates"],
+    queryFn: () => fetchTemplates(),
   });
 
   const [open, setOpen] = useState(false);
@@ -61,6 +67,28 @@ function QuestionnairesAdmin() {
   const [userQuery, setUserQuery] = useState("");
   const [userResults, setUserResults] = useState<Array<{ id: string; email: string | null; full_name: string | null }>>([]);
   const [expiresAt, setExpiresAt] = useState("");
+  const [selectedTemplates, setSelectedTemplates] = useState<Set<string>>(new Set());
+  const [questionSearch, setQuestionSearch] = useState("");
+
+  function toggleTemplate(tpl: any, on: boolean) {
+    const nextTpl = new Set(selectedTemplates);
+    const nextSel = new Set(selected);
+    const ids = (tpl.questions ?? []).map((q: any) => q.id);
+    if (on) {
+      nextTpl.add(tpl.id);
+      ids.forEach((id: string) => nextSel.add(id));
+    } else {
+      nextTpl.delete(tpl.id);
+      // Keep questions still covered by another selected template.
+      const keep = new Set<string>();
+      (tplData?.templates ?? []).forEach((t: any) => {
+        if (t.id !== tpl.id && nextTpl.has(t.id)) (t.questions ?? []).forEach((q: any) => keep.add(q.id));
+      });
+      ids.forEach((id: string) => { if (!keep.has(id)) nextSel.delete(id); });
+    }
+    setSelectedTemplates(nextTpl);
+    setSelected(nextSel);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -91,6 +119,7 @@ function QuestionnairesAdmin() {
       });
       toast.success("Questionnaire created");
       setOpen(false); setTitle(""); setDescription(""); setSelected(new Set());
+      setSelectedTemplates(new Set()); setQuestionSearch("");
       setAssignedTo(null); setUserQuery(""); setExpiresAt("");
       qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
     } catch (e: any) {
