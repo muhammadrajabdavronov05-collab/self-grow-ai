@@ -100,6 +100,138 @@ export type Database = {
         }
         Relationships: []
       }
+      question_packs: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      question_template_packs: {
+        Row: {
+          created_at: string
+          id: string
+          pack_id: string
+          sort_order: number
+          template_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          pack_id: string
+          sort_order?: number
+          template_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          pack_id?: string
+          sort_order?: number
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_template_packs_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "question_packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_template_packs_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "question_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_template_questions: {
+        Row: {
+          created_at: string
+          id: string
+          question_id: string
+          sort_order: number
+          template_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          question_id: string
+          sort_order?: number
+          template_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          question_id?: string
+          sort_order?: number
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_template_questions_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "question_template_questions_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "question_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      question_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       questionnaire_questions: {
         Row: {
           id: string
@@ -185,6 +317,7 @@ export type Database = {
           enabled: boolean
           id: string
           options: Json
+          pack_id: string | null
           prompt: string
           sort_order: number
           type: Database["public"]["Enums"]["question_type"]
@@ -195,6 +328,7 @@ export type Database = {
           enabled?: boolean
           id?: string
           options?: Json
+          pack_id?: string | null
           prompt: string
           sort_order?: number
           type: Database["public"]["Enums"]["question_type"]
@@ -205,6 +339,7 @@ export type Database = {
           enabled?: boolean
           id?: string
           options?: Json
+          pack_id?: string | null
           prompt?: string
           sort_order?: number
           type?: Database["public"]["Enums"]["question_type"]
@@ -215,6 +350,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "question_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "questions_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "question_packs"
             referencedColumns: ["id"]
           },
         ]
