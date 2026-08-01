@@ -188,8 +188,38 @@ function QuestionnairesAdmin() {
               </div>
               <div className="space-y-2">
                 <Label>Select questions ({selected.size} selected)</Label>
+                <p className="text-xs text-muted-foreground">
+                  Pick one or more templates to load their questions instantly, then fine-tune below.
+                </p>
+                <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+                  {(tplData?.templates ?? []).map((t: any) => (
+                    <label key={t.id} className="flex items-center gap-2 rounded p-2 hover:bg-accent">
+                      <Checkbox
+                        checked={selectedTemplates.has(t.id)}
+                        onCheckedChange={(v) => toggleTemplate(t, Boolean(v))}
+                      />
+                      <span className="text-sm">{t.name}</span>
+                      <span className="text-xs text-muted-foreground">{t.question_count} questions</span>
+                    </label>
+                  ))}
+                  {(tplData?.templates ?? []).length === 0 && (
+                    <p className="p-3 text-xs text-muted-foreground">
+                      No templates yet. Create some on the Question Templates page to speed this up.
+                    </p>
+                  )}
+                </div>
+                <Input
+                  placeholder="Search questions…"
+                  value={questionSearch}
+                  onChange={(e) => setQuestionSearch(e.target.value)}
+                />
                 <div className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-border p-2">
-                  {(qsData?.questions ?? []).map((q: any) => (
+                  {(qsData?.questions ?? [])
+                    .filter((q: any) =>
+                      !questionSearch.trim() ||
+                      q.prompt.toLowerCase().includes(questionSearch.trim().toLowerCase()),
+                    )
+                    .map((q: any) => (
                     <label key={q.id} className="flex items-start gap-2 rounded p-2 hover:bg-accent">
                       <Checkbox
                         checked={selected.has(q.id)}
