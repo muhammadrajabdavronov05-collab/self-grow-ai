@@ -20,6 +20,7 @@ import { Route as AuthenticatedReportQuestionnaireIdRouteImport } from './routes
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAdminQuestionsRouteImport } from './routes/_authenticated/admin.questions'
 import { Route as AuthenticatedAdminQuestionnairesRouteImport } from './routes/_authenticated/admin.questionnaires'
+import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin.categories'
 import { Route as ApiPublicResponseSubmitRouteImport } from './routes/api/public/response.submit'
 import { Route as ApiPublicResponseStartRouteImport } from './routes/api/public/response.start'
 import { Route as ApiPublicResponseAnswerRouteImport } from './routes/api/public/response.answer'
@@ -82,6 +83,12 @@ const AuthenticatedAdminQuestionnairesRoute =
     path: '/questionnaires',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminCategoriesRoute =
+  AuthenticatedAdminCategoriesRouteImport.update({
+    id: '/categories',
+    path: '/categories',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const ApiPublicResponseSubmitRoute = ApiPublicResponseSubmitRouteImport.update({
   id: '/api/public/response/submit',
   path: '/api/public/response/submit',
@@ -109,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/q/$token': typeof QTokenRoute
+  '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -124,6 +132,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/q/$token': typeof QTokenRoute
+  '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -142,6 +151,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/q/$token': typeof QTokenRoute
+  '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/_authenticated/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/_authenticated/admin/questions': typeof AuthenticatedAdminQuestionsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/q/$token'
+    | '/admin/categories'
     | '/admin/questionnaires'
     | '/admin/questions'
     | '/admin/users'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/q/$token'
+    | '/admin/categories'
     | '/admin/questionnaires'
     | '/admin/questions'
     | '/admin/users'
@@ -192,6 +204,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/q/$token'
+    | '/_authenticated/admin/categories'
     | '/_authenticated/admin/questionnaires'
     | '/_authenticated/admin/questions'
     | '/_authenticated/admin/users'
@@ -293,6 +306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminQuestionnairesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/categories': {
+      id: '/_authenticated/admin/categories'
+      path: '/categories'
+      fullPath: '/admin/categories'
+      preLoaderRoute: typeof AuthenticatedAdminCategoriesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/api/public/response/submit': {
       id: '/api/public/response/submit'
       path: '/api/public/response/submit'
@@ -325,6 +345,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
   AuthenticatedAdminQuestionnairesRoute: typeof AuthenticatedAdminQuestionnairesRoute
   AuthenticatedAdminQuestionsRoute: typeof AuthenticatedAdminQuestionsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
@@ -332,6 +353,7 @@ interface AuthenticatedAdminRouteChildren {
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
   AuthenticatedAdminQuestionnairesRoute: AuthenticatedAdminQuestionnairesRoute,
   AuthenticatedAdminQuestionsRoute: AuthenticatedAdminQuestionsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
