@@ -701,3 +701,262 @@ export const deleteTemplate = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// -------- Public (self-service) questionnaire templates --------
+
+// Resolves the ordered question ids covered by a set of question templates
+// (their packs + individually attached questions).
+async function resolveTemplateQuestionIds(supabaseAdmin: any, templateIds: string[]) {
+  if (!templateIds.length) return [] as string[];
+  const [{ data: tplPacks }, { data: tplQuestions }] = await Promise.all([
+    supabaseAdmin
+      .from("question_template_packs")
+      .select("template_id, pack_id, sort_order")
+      .in("template_id", templateIds)
+      .order("sort_order"),
+    supabaseAdmin
+      .from("question_template_questions")
+      .select("template_id, question_id, sort_order")
+      .in("template_id", templateIds)
+      .order("sort_order"),
+  ]);
+  const packIds = Array.from(new Set((tplPacks ?? []).map((r: any) => r.pack_id)));
+  let packQuestions: any[] = [];
+  if (packIds.length) {
+    const { data } = await supabaseAdmin
+      .from("questions")
+      .select("id, pack_id, sort_order")
+      .in("pack_id", packIds)
+      .eq("enabled", true)
+      .order("sort_order");
+    packQuestions = data ?? [];
+  }
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  const push = (id: string) => {
+    if (id && !seen.has(id)) { seen.add(id); ordered.push(id); }
+  };
+  packQuestions.forEach((q: any) => push(q.id));
+  (tplQuestions ?? []).forEach((r: any) => push(r.question_id));
+  return ordered;
+}
+
+async function enrichPublicTemplates(supabaseAdmin: any, rows: any[]) {
+  const ids = rows.map((r: any) => r.id);
+  if (!ids.length) return [];
+  const { data: links } = await supabaseAdmin
+    .from("public_template_question_templates")
+    .select("public_template_id, template_id, sort_order")
+    .in("public_template_id", ids)
+    .order("sort_order");
+  const { data: qTemplates } = await supabaseAdmin
+    .from("question_templates")
+    .select("id, name");
+  const nameById = new Map((qTemplates ?? []).map((t: any) => [t.id, t.name]));
+  const out: any[] = [];
+  for (const row of rows) {
+    const templateIds = (links ?? [])
+      .filter((l: any) => l.public_template_id === row.id)
+      .map((l: any) => l.template_id);
+    const questionIds = await resolveTemplateQuestionIds(supabaseAdmin, templateIds);
+    out.push({
+      ...row,
+      question_template_ids: templateIds,
+      question_template_names: templateIds.map((id: string) => nameById.get(id)).filter(Boolean),
+      question_count: questionIds.length,
+    });
+  }
+  return out;
+}
+
+// Admin: every public template (enabled or not).
+export const listPublicTemplates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: rows, error }, { data: qTemplates }] = await Promise.all([
+      supabaseAdmin
+        .from("public_questionnaire_templates")
+        .select("*")
+        .order("sort_order")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin.from("question_templates").select("id, name, description").order("name"),
+    ]);
+    if (error) throw new Error(error.message);
+    return {
+      publicTemplates: await enrichPublicTemplates(supabaseAdmin, rows ?? []),
+      questionTemplates: qTemplates ?? [],
+    };
+  });
+
+export const upsertPublicTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    id?: string;
+    title: string;
+    description?: string | null;
+    recommendedRespondents?: number;
+    enabled?: boolean;
+    questionTemplateIds: string[];
+  }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const title = (data.title ?? "").trim();
+    if (!title) throw new Error("Title is required.");
+    if (!data.questionTemplateIds?.length) {
+      throw new Error("Select at least one question template.");
+    }
+    const payload: any = {
+      title,
+      description: data.description ?? null,
+      recommended_respondents: Math.max(1, Math.floor(data.recommendedRespondents ?? 10)),
+      enabled: data.enabled ?? true,
+    };
+    if (data.id) payload.id = data.id;
+    else payload.created_by = context.userId;
+    const { data: row, error } = await supabaseAdmin
+      .from("public_questionnaire_templates")
+      .upsert(payload)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin
+      .from("public_template_question_templates")
+      .delete()
+      .eq("public_template_id", row.id);
+    const { error: lErr } = await supabaseAdmin
+      .from("public_template_question_templates")
+      .insert(
+        data.questionTemplateIds.map((tid, i) => ({
+          public_template_id: row.id,
+          template_id: tid,
+          sort_order: i,
+        })),
+      );
+    if (lErr) throw new Error(lErr.message);
+    return { publicTemplate: row };
+  });
+
+export const setPublicTemplateEnabled = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; enabled: boolean }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("public_questionnaire_templates")
+      .update({ enabled: data.enabled })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deletePublicTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("public_questionnaire_templates")
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// Any signed-in user: catalogue of enabled public templates.
+export const listAvailablePublicTemplates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("public_questionnaire_templates")
+      .select("id, title, description, recommended_respondents, created_at")
+      .eq("enabled", true)
+      .order("sort_order")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return { publicTemplates: await enrichPublicTemplates(supabaseAdmin, rows ?? []) };
+  });
+
+// Any signed-in user: create their own questionnaire from an enabled public template.
+export const startSelfServiceQuestionnaire = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { publicTemplateId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: tpl, error } = await supabaseAdmin
+      .from("public_questionnaire_templates")
+      .select("*")
+      .eq("id", data.publicTemplateId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!tpl || !tpl.enabled) throw new Error("This questionnaire template is not available.");
+
+    const { data: links } = await supabaseAdmin
+      .from("public_template_question_templates")
+      .select("template_id, sort_order")
+      .eq("public_template_id", tpl.id)
+      .order("sort_order");
+    const questionIds = await resolveTemplateQuestionIds(
+      supabaseAdmin,
+      (links ?? []).map((l: any) => l.template_id),
+    );
+    if (!questionIds.length) throw new Error("This template has no questions yet.");
+
+    const share_token = randomToken(14);
+    const { data: q, error: cErr } = await supabaseAdmin
+      .from("questionnaires")
+      .insert({
+        title: tpl.title,
+        description: tpl.description,
+        created_by: context.userId,
+        assigned_to: context.userId,
+        share_token,
+        creation_method: "self_service",
+        public_template_id: tpl.id,
+        payment_status: "unpaid",
+        invitation_target: tpl.recommended_respondents ?? 0,
+      })
+      .select()
+      .single();
+    if (cErr) throw new Error(cErr.message);
+
+    const { error: linkErr } = await supabaseAdmin.from("questionnaire_questions").insert(
+      questionIds.map((qid, i) => ({ questionnaire_id: q.id, question_id: qid, sort_order: i })),
+    );
+    if (linkErr) throw new Error(linkErr.message);
+
+    return { questionnaire: q, questionCount: questionIds.length };
+  });
+
+// Unlocks AI feedback for a questionnaire and generates the report.
+// NOTE: no payment provider is connected yet — this marks the questionnaire paid.
+export const unlockAiFeedback = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { questionnaireId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const { q, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
+    const { error } = await supabaseAdmin
+      .from("questionnaires")
+      .update({ payment_status: "paid" })
+      .eq("id", data.questionnaireId);
+    if (error) throw new Error(error.message);
+
+    if (q.status === "closed") {
+      const { data: existing } = await supabaseAdmin
+        .from("aggregate_reports")
+        .select("questionnaire_id")
+        .eq("questionnaire_id", data.questionnaireId)
+        .maybeSingle();
+      if (!existing) {
+        const { generateAggregateReport } = await import("./ai-report.server");
+        await generateAggregateReport(data.questionnaireId);
+      }
+    }
+    return { ok: true };
+  });
