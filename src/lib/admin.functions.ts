@@ -228,12 +228,17 @@ export const listQuestionnaires = createServerFn({ method: "GET" })
         .in("id", assigneeIds);
       (profs ?? []).forEach((p: any) => assigneeMap.set(p.id, p));
     }
+    const { data: pubTpls } = await supabaseAdmin
+      .from("public_questionnaire_templates")
+      .select("id, title");
+    const pubTplMap = new Map((pubTpls ?? []).map((t: any) => [t.id, t.title]));
     const enriched = (data ?? []).map((q: any) => ({
       ...q,
       total_responses: q.responses?.[0]?.count ?? 0,
       completed_responses: completedMap.get(q.id) ?? 0,
       question_count: q.questionnaire_questions?.[0]?.count ?? 0,
       assignee: q.assigned_to ? assigneeMap.get(q.assigned_to) ?? null : null,
+      public_template_title: q.public_template_id ? pubTplMap.get(q.public_template_id) ?? null : null,
     }));
     return { questionnaires: enriched };
   });
