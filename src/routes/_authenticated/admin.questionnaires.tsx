@@ -11,6 +11,7 @@ import {
   setInvitationTarget,
   searchUsers,
   listTemplates,
+  unlockAiFeedback,
 } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ import {
 import { useState } from "react";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { Copy, BarChart3, XCircle, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, BarChart3, XCircle, RefreshCw, Trash2, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/questionnaires")({
   component: QuestionnairesAdmin,
@@ -42,6 +43,7 @@ function QuestionnairesAdmin() {
   const del = useServerFn(deleteQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
   const search = useServerFn(searchUsers);
+  const unlock = useServerFn(unlockAiFeedback);
   const fetchTemplates = useServerFn(listTemplates);
 
   const { data: qData } = useQuery({
@@ -358,6 +360,16 @@ function QuestionnairesAdmin() {
               await setTarget({ data: { questionnaireId: q.id, target } });
               qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
             }}
+            onUnlock={async () => {
+              const t = toast.loading("Unlocking AI feedback…");
+              try {
+                await unlock({ data: { questionnaireId: q.id } });
+                toast.success("Unlocked.", { id: t });
+                qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
+              } catch (e: any) {
+                toast.error(e?.message ?? "Failed", { id: t });
+              }
+            }}
           />
         ))}
         {filtered.length === 0 && (
@@ -368,7 +380,7 @@ function QuestionnairesAdmin() {
   );
 }
 
-function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any) {
+function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlock }: any) {
   const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
   const publicBase =
     (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, "") ||
@@ -379,6 +391,8 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
   const total = q.total_responses ?? 0;
   const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
   const isClosed = q.status === "closed";
+  const selfService = q.creation_method === "self_service";
+  const locked = q.payment_status === "unpaid";
   const assignee = q.assignee;
   const assigneeLabel = assignee
     ? (assignee.full_name || assignee.email || "unassigned")
@@ -392,6 +406,9 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
             <div className="flex items-center gap-2">
               <p className="font-medium">{q.title}</p>
               <Badge variant={isClosed ? "secondary" : "default"}>{q.status}</Badge>
+              <Badge variant="outline">{selfService ? "Self-service" : "Admin"}</Badge>
+              {q.public_template_title && <Badge variant="outline">{q.public_template_title}</Badge>}
+              {locked && <Badge variant="secondary">AI locked</Badge>}
               <span className="text-xs text-muted-foreground">{q.question_count} questions</span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -401,6 +418,11 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
             {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
           </div>
           <div className="flex flex-wrap gap-1">
+            {locked && (
+              <Button size="sm" variant="outline" onClick={onUnlock}>
+                <Lock className="mr-2 h-4 w-4" /> Unlock AI
+              </Button>
+            )}
             {isClosed ? (
               <>
                 <Link to="/report/$questionnaireId" params={{ questionnaireId: q.id }}>
