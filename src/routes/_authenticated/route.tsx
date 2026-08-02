@@ -48,6 +48,9 @@ function AuthedShell() {
             <Link to="/dashboard" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground">
               Dashboard
             </Link>
+            <Link to="/start" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground">
+              Start new
+            </Link>
             {isAdmin && (
               <Link to="/admin" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground">
                 Admin

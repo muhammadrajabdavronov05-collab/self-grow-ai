@@ -76,6 +76,81 @@ export type Database = {
         }
         Relationships: []
       }
+      public_questionnaire_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          enabled: boolean
+          id: string
+          recommended_respondents: number
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          enabled?: boolean
+          id?: string
+          recommended_respondents?: number
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          enabled?: boolean
+          id?: string
+          recommended_respondents?: number
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      public_template_question_templates: {
+        Row: {
+          created_at: string
+          id: string
+          public_template_id: string
+          sort_order: number
+          template_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          public_template_id: string
+          sort_order?: number
+          template_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          public_template_id?: string
+          sort_order?: number
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "public_template_question_templates_public_template_id_fkey"
+            columns: ["public_template_id"]
+            isOneToOne: false
+            referencedRelation: "public_questionnaire_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "public_template_question_templates_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "question_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       question_categories: {
         Row: {
           created_at: string
@@ -274,10 +349,13 @@ export type Database = {
           closed_at: string | null
           created_at: string
           created_by: string | null
+          creation_method: string
           description: string | null
           expires_at: string | null
           id: string
           invitation_target: number
+          payment_status: string
+          public_template_id: string | null
           share_token: string
           status: Database["public"]["Enums"]["questionnaire_status"]
           title: string
@@ -287,10 +365,13 @@ export type Database = {
           closed_at?: string | null
           created_at?: string
           created_by?: string | null
+          creation_method?: string
           description?: string | null
           expires_at?: string | null
           id?: string
           invitation_target?: number
+          payment_status?: string
+          public_template_id?: string | null
           share_token: string
           status?: Database["public"]["Enums"]["questionnaire_status"]
           title: string
@@ -300,15 +381,26 @@ export type Database = {
           closed_at?: string | null
           created_at?: string
           created_by?: string | null
+          creation_method?: string
           description?: string | null
           expires_at?: string | null
           id?: string
           invitation_target?: number
+          payment_status?: string
+          public_template_id?: string | null
           share_token?: string
           status?: Database["public"]["Enums"]["questionnaire_status"]
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "questionnaires_public_template_id_fkey"
+            columns: ["public_template_id"]
+            isOneToOne: false
+            referencedRelation: "public_questionnaire_templates"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       questions: {
         Row: {

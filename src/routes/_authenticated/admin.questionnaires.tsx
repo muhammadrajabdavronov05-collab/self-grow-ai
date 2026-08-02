@@ -11,6 +11,7 @@ import {
   setInvitationTarget,
   searchUsers,
   listTemplates,
+  unlockAiFeedback,
 } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ import {
 import { useState } from "react";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { Copy, BarChart3, XCircle, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, BarChart3, XCircle, RefreshCw, Trash2, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/questionnaires")({
   component: QuestionnairesAdmin,
@@ -42,6 +43,7 @@ function QuestionnairesAdmin() {
   const del = useServerFn(deleteQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
   const search = useServerFn(searchUsers);
+  const unlock = useServerFn(unlockAiFeedback);
   const fetchTemplates = useServerFn(listTemplates);
 
   const { data: qData } = useQuery({
@@ -69,6 +71,30 @@ function QuestionnairesAdmin() {
   const [expiresAt, setExpiresAt] = useState("");
   const [selectedTemplates, setSelectedTemplates] = useState<Set<string>>(new Set());
   const [questionSearch, setQuestionSearch] = useState("");
+  const [filterUser, setFilterUser] = useState("");
+  const [filterTemplate, setFilterTemplate] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterMethod, setFilterMethod] = useState("all");
+  const [filterFrom, setFilterFrom] = useState("");
+  const [filterTo, setFilterTo] = useState("");
+
+  const all = qData?.questionnaires ?? [];
+  const publicTemplateTitles = Array.from(
+    new Set(all.map((q: any) => q.public_template_title).filter(Boolean)),
+  ) as string[];
+  const filtered = all.filter((q: any) => {
+    const u = filterUser.trim().toLowerCase();
+    if (u) {
+      const label = `${q.assignee?.full_name ?? ""} ${q.assignee?.email ?? ""}`.toLowerCase();
+      if (!label.includes(u)) return false;
+    }
+    if (filterTemplate !== "all" && (q.public_template_title ?? "") !== filterTemplate) return false;
+    if (filterStatus !== "all" && q.status !== filterStatus) return false;
+    if (filterMethod !== "all" && (q.creation_method ?? "admin") !== filterMethod) return false;
+    if (filterFrom && new Date(q.created_at) < new Date(filterFrom)) return false;
+    if (filterTo && new Date(q.created_at) > new Date(`${filterTo}T23:59:59`)) return false;
+    return true;
+  });
 
   function toggleTemplate(tpl: any, on: boolean) {
     const nextTpl = new Set(selectedTemplates);
@@ -248,7 +274,59 @@ function QuestionnairesAdmin() {
       </div>
 
       <div className="grid gap-3">
-        {(qData?.questionnaires ?? []).map((q: any) => (
+        <Card>
+          <CardContent className="grid gap-3 py-4 md:grid-cols-3 lg:grid-cols-6">
+            <div className="space-y-1">
+              <Label className="text-xs">User</Label>
+              <Input placeholder="Name or email" value={filterUser} onChange={(e) => setFilterUser(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Public template</Label>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={filterTemplate}
+                onChange={(e) => setFilterTemplate(e.target.value)}
+              >
+                <option value="all">All</option>
+                {publicTemplateTitles.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Status</Label>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="all">All</option>
+                <option value="open">Open</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Created via</Label>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={filterMethod}
+                onChange={(e) => setFilterMethod(e.target.value)}
+              >
+                <option value="all">All</option>
+                <option value="admin">Admin assignment</option>
+                <option value="self_service">Self-service</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">From</Label>
+              <Input type="date" value={filterFrom} onChange={(e) => setFilterFrom(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">To</Label>
+              <Input type="date" value={filterTo} onChange={(e) => setFilterTo(e.target.value)} />
+            </div>
+          </CardContent>
+        </Card>
+
+        {filtered.map((q: any) => (
           <QuestionnaireCard
             key={q.id}
             q={q}
@@ -256,8 +334,13 @@ function QuestionnairesAdmin() {
               if (!confirm("Close this questionnaire? No new responses will be accepted and AI analysis will run now.")) return;
               const t = toast.loading("Closing and generating AI report…");
               try {
-                await close({ data: { questionnaireId: q.id } });
-                toast.success("Closed. Report is ready.", { id: t });
+                const res: any = await close({ data: { questionnaireId: q.id } });
+                toast.success(
+                  res?.paymentRequired
+                    ? "Closed. AI feedback is locked until the owner unlocks it."
+                    : "Closed. Report is ready.",
+                  { id: t },
+                );
                 qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
               } catch (e: any) {
                 toast.error(e?.message ?? "Failed to close", { id: t });
@@ -277,17 +360,27 @@ function QuestionnairesAdmin() {
               await setTarget({ data: { questionnaireId: q.id, target } });
               qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
             }}
+            onUnlock={async () => {
+              const t = toast.loading("Unlocking AI feedback…");
+              try {
+                await unlock({ data: { questionnaireId: q.id } });
+                toast.success("Unlocked.", { id: t });
+                qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
+              } catch (e: any) {
+                toast.error(e?.message ?? "Failed", { id: t });
+              }
+            }}
           />
         ))}
-        {(qData?.questionnaires ?? []).length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">No questionnaires yet.</p>
+        {filtered.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">No questionnaires match these filters.</p>
         )}
       </div>
     </div>
   );
 }
 
-function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any) {
+function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlock }: any) {
   const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
   const publicBase =
     (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, "") ||
@@ -298,6 +391,8 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
   const total = q.total_responses ?? 0;
   const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
   const isClosed = q.status === "closed";
+  const selfService = q.creation_method === "self_service";
+  const locked = q.payment_status === "unpaid";
   const assignee = q.assignee;
   const assigneeLabel = assignee
     ? (assignee.full_name || assignee.email || "unassigned")
@@ -311,6 +406,9 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
             <div className="flex items-center gap-2">
               <p className="font-medium">{q.title}</p>
               <Badge variant={isClosed ? "secondary" : "default"}>{q.status}</Badge>
+              <Badge variant="outline">{selfService ? "Self-service" : "Admin"}</Badge>
+              {q.public_template_title && <Badge variant="outline">{q.public_template_title}</Badge>}
+              {locked && <Badge variant="secondary">AI locked</Badge>}
               <span className="text-xs text-muted-foreground">{q.question_count} questions</span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -320,6 +418,11 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any)
             {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
           </div>
           <div className="flex flex-wrap gap-1">
+            {locked && (
+              <Button size="sm" variant="outline" onClick={onUnlock}>
+                <Lock className="mr-2 h-4 w-4" /> Unlock AI
+              </Button>
+            )}
             {isClosed ? (
               <>
                 <Link to="/report/$questionnaireId" params={{ questionnaireId: q.id }}>
