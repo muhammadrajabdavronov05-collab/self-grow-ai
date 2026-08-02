@@ -30,7 +30,7 @@ async function requireQuestionnaireManager(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: q, error } = await supabaseAdmin
     .from("questionnaires")
-    .select("id, created_by, assigned_to, status")
+    .select("id, created_by, assigned_to, status, payment_status, creation_method")
     .eq("id", questionnaireId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -343,6 +343,11 @@ export const closeQuestionnaire = createServerFn({ method: "POST" })
       if (uErr) throw new Error(uErr.message);
     }
 
+    // Self-service questionnaires need AI feedback unlocked before analysis runs.
+    if (q.payment_status === "unpaid") {
+      return { ok: true, paymentRequired: true as const };
+    }
+
     const { generateAggregateReport } = await import("./ai-report.server");
     try {
       await generateAggregateReport(data.questionnaireId);
@@ -353,7 +358,7 @@ export const closeQuestionnaire = createServerFn({ method: "POST" })
           (e instanceof Error ? e.message : String(e)),
       );
     }
-    return { ok: true };
+    return { ok: true, paymentRequired: false as const };
   });
 
 export const reopenQuestionnaire = createServerFn({ method: "POST" })
