@@ -20,6 +20,7 @@ function AdminLayout() {
     { to: "/admin/questions", label: "Questions" },
     { to: "/admin/packs", label: "Question Packs" },
     { to: "/admin/templates", label: "Question Templates" },
+    { to: "/admin/public-templates", label: "Public Templates" },
     { to: "/admin/questionnaires", label: "Questionnaires" },
     { to: "/admin/users", label: "Users" },
   ];
