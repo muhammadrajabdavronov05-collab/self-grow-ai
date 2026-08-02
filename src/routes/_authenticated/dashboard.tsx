@@ -9,13 +9,14 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Copy, BarChart3, XCircle, RefreshCw } from "lucide-react";
+import { Copy, BarChart3, XCircle, RefreshCw, Lock, Rocket } from "lucide-react";
 import {
   getMyRole,
   listMyQuestionnaires,
   closeQuestionnaire,
   reopenQuestionnaire,
   setInvitationTarget,
+  unlockAiFeedback,
 } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -31,6 +32,7 @@ function Dashboard() {
   const close = useServerFn(closeQuestionnaire);
   const reopen = useServerFn(reopenQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
+  const unlock = useServerFn(unlockAiFeedback);
 
   const { data: roleData } = useQuery({
     queryKey: ["my-role", user.id],
@@ -48,27 +50,37 @@ function Dashboard() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Your questionnaires</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {isAdmin
-            ? "Questionnaires assigned to you. Use the admin console to build new ones and assign them to other users."
-            : "Questionnaires an administrator has assigned to you. Share the link, monitor anonymous responses, then end the collection to receive your AI report."}
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Your questionnaires</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isAdmin
+              ? "Questionnaires assigned to you or started by you. Use the admin console to build new ones and assign them to other users."
+              : "Questionnaires assigned to you or that you started yourself. Share the link, monitor anonymous responses, then end the collection to get your AI report."}
+          </p>
+        </div>
+        <Link to="/start">
+          <Button><Rocket className="mr-2 h-4 w-4" /> Start new questionnaire</Button>
+        </Link>
       </div>
 
       {items.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center py-16 text-center">
             <div className="mb-4 h-12 w-12 rounded-full bg-muted" />
-            <h3 className="font-medium">Nothing assigned yet</h3>
+            <h3 className="font-medium">Nothing here yet</h3>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              When an administrator assigns a questionnaire to your account, it will appear here.
+              Start one yourself from a ready-made template, or wait for an administrator to assign one to you.
             </p>
+            <div className="mt-4">
+              <Link to="/start">
+                <Button><Rocket className="mr-2 h-4 w-4" /> Browse templates</Button>
+              </Link>
+            </div>
             {isAdmin && (
               <div className="mt-4">
                 <Link to="/admin">
-                  <Button>Open admin console</Button>
+                  <Button variant="outline">Open admin console</Button>
                 </Link>
               </div>
             )}
@@ -84,8 +96,23 @@ function Dashboard() {
                 if (!confirm("End this questionnaire? No new responses will be accepted and your AI report will be generated now.")) return;
                 const t = toast.loading("Ending and generating your AI report…");
                 try {
-                  await close({ data: { questionnaireId: q.id } });
-                  toast.success("Report is ready.", { id: t });
+                  const res: any = await close({ data: { questionnaireId: q.id } });
+                  if (res?.paymentRequired) {
+                    toast.success("Collection ended. Unlock AI feedback to generate your report.", { id: t });
+                  } else {
+                    toast.success("Report is ready.", { id: t });
+                  }
+                  qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Failed", { id: t });
+                }
+              }}
+              onUnlock={async () => {
+                if (!confirm("Unlock AI feedback for this questionnaire?")) return;
+                const t = toast.loading("Unlocking and generating your AI report…");
+                try {
+                  await unlock({ data: { questionnaireId: q.id } });
+                  toast.success("AI feedback unlocked.", { id: t });
                   qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
                 } catch (e: any) {
                   toast.error(e?.message ?? "Failed", { id: t });
