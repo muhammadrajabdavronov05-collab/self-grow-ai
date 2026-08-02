@@ -143,7 +143,7 @@ function Dashboard() {
   );
 }
 
-function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget }: any) {
+function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: any) {
   const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
   const publicBase =
     (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, "") ||
@@ -155,6 +155,8 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget }: any) {
   const inProgress = Math.max(0, total - completed);
   const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
   const isClosed = q.status === "closed";
+  const selfService = q.creation_method === "self_service";
+  const locked = q.payment_status === "unpaid";
 
   return (
     <Card>
@@ -164,6 +166,7 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget }: any) {
             <div className="flex items-center gap-2">
               <p className="font-medium">{q.title}</p>
               <Badge variant={isClosed ? "secondary" : "default"}>{isClosed ? "Closed" : "Active"}</Badge>
+              <Badge variant="outline">{selfService ? "Self-service" : "Assigned by admin"}</Badge>
               <span className="text-xs text-muted-foreground">{q.question_count} questions</span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -173,7 +176,18 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget }: any) {
             {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
           </div>
           <div className="flex flex-wrap gap-1">
-            {isClosed ? (
+            {locked ? (
+              <>
+                <Button size="sm" onClick={onUnlock}>
+                  <Lock className="mr-2 h-4 w-4" /> Unlock AI feedback
+                </Button>
+                {!isClosed && (
+                  <Button size="sm" variant="destructive" onClick={onClose}>
+                    <XCircle className="mr-2 h-4 w-4" /> End collection
+                  </Button>
+                )}
+              </>
+            ) : isClosed ? (
               <>
                 <Link to="/report/$questionnaireId" params={{ questionnaireId: q.id }}>
                   <Button size="sm"><BarChart3 className="mr-2 h-4 w-4" /> View report</Button>
@@ -189,6 +203,13 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget }: any) {
             )}
           </div>
         </div>
+
+        {locked && (
+          <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            AI feedback and the PDF report for this questionnaire are locked until payment. Collecting responses and
+            sharing your link stay free.
+          </p>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <code className="max-w-md truncate rounded bg-muted px-2 py-1 text-xs">{shareUrl}</code>

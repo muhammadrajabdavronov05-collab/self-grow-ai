@@ -69,6 +69,30 @@ function QuestionnairesAdmin() {
   const [expiresAt, setExpiresAt] = useState("");
   const [selectedTemplates, setSelectedTemplates] = useState<Set<string>>(new Set());
   const [questionSearch, setQuestionSearch] = useState("");
+  const [filterUser, setFilterUser] = useState("");
+  const [filterTemplate, setFilterTemplate] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterMethod, setFilterMethod] = useState("all");
+  const [filterFrom, setFilterFrom] = useState("");
+  const [filterTo, setFilterTo] = useState("");
+
+  const all = qData?.questionnaires ?? [];
+  const publicTemplateTitles = Array.from(
+    new Set(all.map((q: any) => q.public_template_title).filter(Boolean)),
+  ) as string[];
+  const filtered = all.filter((q: any) => {
+    const u = filterUser.trim().toLowerCase();
+    if (u) {
+      const label = `${q.assignee?.full_name ?? ""} ${q.assignee?.email ?? ""}`.toLowerCase();
+      if (!label.includes(u)) return false;
+    }
+    if (filterTemplate !== "all" && (q.public_template_title ?? "") !== filterTemplate) return false;
+    if (filterStatus !== "all" && q.status !== filterStatus) return false;
+    if (filterMethod !== "all" && (q.creation_method ?? "admin") !== filterMethod) return false;
+    if (filterFrom && new Date(q.created_at) < new Date(filterFrom)) return false;
+    if (filterTo && new Date(q.created_at) > new Date(`${filterTo}T23:59:59`)) return false;
+    return true;
+  });
 
   function toggleTemplate(tpl: any, on: boolean) {
     const nextTpl = new Set(selectedTemplates);
@@ -248,7 +272,59 @@ function QuestionnairesAdmin() {
       </div>
 
       <div className="grid gap-3">
-        {(qData?.questionnaires ?? []).map((q: any) => (
+        <Card>
+          <CardContent className="grid gap-3 py-4 md:grid-cols-3 lg:grid-cols-6">
+            <div className="space-y-1">
+              <Label className="text-xs">User</Label>
+              <Input placeholder="Name or email" value={filterUser} onChange={(e) => setFilterUser(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Public template</Label>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={filterTemplate}
+                onChange={(e) => setFilterTemplate(e.target.value)}
+              >
+                <option value="all">All</option>
+                {publicTemplateTitles.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Status</Label>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+              >
+                <option value="all">All</option>
+                <option value="open">Open</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Created via</Label>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={filterMethod}
+                onChange={(e) => setFilterMethod(e.target.value)}
+              >
+                <option value="all">All</option>
+                <option value="admin">Admin assignment</option>
+                <option value="self_service">Self-service</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">From</Label>
+              <Input type="date" value={filterFrom} onChange={(e) => setFilterFrom(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">To</Label>
+              <Input type="date" value={filterTo} onChange={(e) => setFilterTo(e.target.value)} />
+            </div>
+          </CardContent>
+        </Card>
+
+        {filtered.map((q: any) => (
           <QuestionnaireCard
             key={q.id}
             q={q}
@@ -256,8 +332,13 @@ function QuestionnairesAdmin() {
               if (!confirm("Close this questionnaire? No new responses will be accepted and AI analysis will run now.")) return;
               const t = toast.loading("Closing and generating AI report…");
               try {
-                await close({ data: { questionnaireId: q.id } });
-                toast.success("Closed. Report is ready.", { id: t });
+                const res: any = await close({ data: { questionnaireId: q.id } });
+                toast.success(
+                  res?.paymentRequired
+                    ? "Closed. AI feedback is locked until the owner unlocks it."
+                    : "Closed. Report is ready.",
+                  { id: t },
+                );
                 qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
               } catch (e: any) {
                 toast.error(e?.message ?? "Failed to close", { id: t });
@@ -279,8 +360,8 @@ function QuestionnairesAdmin() {
             }}
           />
         ))}
-        {(qData?.questionnaires ?? []).length === 0 && (
-          <p className="py-8 text-center text-sm text-muted-foreground">No questionnaires yet.</p>
+        {filtered.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">No questionnaires match these filters.</p>
         )}
       </div>
     </div>
