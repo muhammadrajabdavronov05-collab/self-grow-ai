@@ -393,6 +393,8 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlo
   const isClosed = q.status === "closed";
   const selfService = q.creation_method === "self_service";
   const locked = q.payment_status === "unpaid";
+  const minRequired = Math.max(0, q.min_required_responses ?? 0);
+  const reportUnlocked = minRequired === 0 || completed >= minRequired;
   const assignee = q.assignee;
   const assigneeLabel = assignee
     ? (assignee.full_name || assignee.email || "unassigned")
@@ -409,6 +411,11 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlo
               <Badge variant="outline">{selfService ? "Self-service" : "Admin"}</Badge>
               {q.public_template_title && <Badge variant="outline">{q.public_template_title}</Badge>}
               {locked && <Badge variant="secondary">AI locked</Badge>}
+              {minRequired > 0 && (
+                <Badge variant={reportUnlocked ? "default" : "secondary"}>
+                  Report {reportUnlocked ? "available" : "locked"} · {completed}/{minRequired}
+                </Badge>
+              )}
               <span className="text-xs text-muted-foreground">{q.question_count} questions</span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
