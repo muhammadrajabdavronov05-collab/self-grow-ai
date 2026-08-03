@@ -63,39 +63,121 @@ function randomToken(len = 14) {
   return out;
 }
 
-export const promoteToAdmin = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: { code: string }) => data)
-  .handler(async ({ data, context }) => {
-    const expected = "Hello";
-    if (typeof data.code !== "string" || data.code !== expected) {
-      throw new Error("Invalid administrator code.");
-    }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("user_roles")
-      .upsert({ user_id: context.userId, role: "admin" }, { onConflict: "user_id,role" });
-    if (error) throw new Error(error.message);
-    const { error: cleanupError } = await supabaseAdmin
-      .from("user_roles")
-      .delete()
-      .eq("user_id", context.userId)
-      .eq("role", "user");
-    if (cleanupError) throw new Error(cleanupError.message);
-    return { ok: true };
-  });
+// Admin accounts can only be granted directly in the database by the system owner.
+// There is intentionally no self-service admin promotion endpoint.
 
 export const listAllUsers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("profiles")
-      .select("id, email, full_name, created_at")
-      .order("created_at", { ascending: false });
+    const [{ data: profiles, error }, { data: roles }, { data: questionnaires }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("profiles")
+          .select("id, email, full_name, created_at")
+          .order("created_at", { ascending: false }),
+        supabaseAdmin.from("user_roles").select("user_id, role"),
+        supabaseAdmin.from("questionnaires").select("id, created_by, assigned_to"),
+      ]);
     if (error) throw new Error(error.message);
-    return { users: data };
+
+    // Auth metadata (last sign-in) is only reachable through the Auth Admin API.
+    const authMeta = new Map<string, { last_sign_in_at: string | null }>();
+    let page = 1;
+    for (;;) {
+      const { data: list, error: authErr } = await supabaseAdmin.auth.admin.listUsers({
+        page,
+        perPage: 1000,
+      });
+      if (authErr) break;
+      for (const u of list?.users ?? []) {
+        authMeta.set(u.id, { last_sign_in_at: (u as any).last_sign_in_at ?? null });
+      }
+      if (!list || (list.users?.length ?? 0) < 1000) break;
+      page += 1;
+    }
+
+    const qIds = (questionnaires ?? [])
+      .filter((q: any) => q.created_by || q.assigned_to)
+      .map((q: any) => q.id);
+    const reportCounts = new Map<string, number>();
+    if (qIds.length) {
+      const { data: reports } = await supabaseAdmin
+        .from("aggregate_reports")
+        .select("questionnaire_id, creator_id");
+      for (const r of reports ?? []) {
+        const owner = (questionnaires ?? []).find((q: any) => q.id === r.questionnaire_id);
+        const uid = owner?.assigned_to ?? owner?.created_by ?? r.creator_id;
+        if (uid) reportCounts.set(uid, (reportCounts.get(uid) ?? 0) + 1);
+      }
+    }
+
+    const adminIds = new Set(
+      (roles ?? []).filter((r: any) => r.role === "admin").map((r: any) => r.user_id),
+    );
+    const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
+
+    const users = (profiles ?? []).map((p: any) => {
+      const lastLogin = authMeta.get(p.id)?.last_sign_in_at ?? null;
+      const questionnaireCount = (questionnaires ?? []).filter(
+        (q: any) => q.assigned_to === p.id || q.created_by === p.id,
+      ).length;
+      const active = !!lastLogin && Date.now() - new Date(lastLogin).getTime() < THIRTY_DAYS;
+      return {
+        id: p.id,
+        email: p.email,
+        full_name: p.full_name,
+        created_at: p.created_at,
+        last_sign_in_at: lastLogin,
+        is_admin: adminIds.has(p.id),
+        status: active ? "active" : "inactive",
+        questionnaire_count: questionnaireCount,
+        report_count: reportCounts.get(p.id) ?? 0,
+      };
+    });
+    return { users };
+  });
+
+// Admin-only: permanently delete a non-admin user and all their data.
+export const deleteUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    if (!data.userId) throw new Error("Missing user.");
+    if (data.userId === context.userId) throw new Error("You cannot delete your own account.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: adminRow } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", data.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (adminRow) throw new Error("Administrator accounts cannot be deleted.");
+
+    // Questionnaires cascade to responses, answers and aggregate reports.
+    const { error: qErr } = await supabaseAdmin
+      .from("questionnaires")
+      .delete()
+      .or(`created_by.eq.${data.userId},assigned_to.eq.${data.userId}`);
+    if (qErr) throw new Error(qErr.message);
+
+    // Authored admin content stays, but loses its owner reference.
+    await supabaseAdmin
+      .from("question_templates")
+      .update({ created_by: null })
+      .eq("created_by", data.userId);
+    await supabaseAdmin
+      .from("public_questionnaire_templates")
+      .update({ created_by: null })
+      .eq("created_by", data.userId);
+
+    // profiles + user_roles cascade from auth.users.
+    const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
+    if (delErr) throw new Error(delErr.message);
+    return { ok: true };
   });
 
 // Admin-only: search registered users by email or full name for questionnaire assignment.
