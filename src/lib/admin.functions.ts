@@ -1050,6 +1050,19 @@ export const unlockAiFeedback = createServerFn({ method: "POST" })
   .inputValidator((d: { questionnaireId: string }) => d)
   .handler(async ({ data, context }) => {
     const { q, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
+    const minRequired = Math.max(0, (q as any).min_required_responses ?? 0);
+    if (minRequired > 0) {
+      const { count } = await supabaseAdmin
+        .from("responses")
+        .select("id", { count: "exact", head: true })
+        .eq("questionnaire_id", data.questionnaireId)
+        .eq("status", "completed");
+      if ((count ?? 0) < minRequired) {
+        throw new Error(
+          `AI feedback unlocks after at least ${minRequired} completed responses (currently ${count ?? 0}).`,
+        );
+      }
+    }
     const { error } = await supabaseAdmin
       .from("questionnaires")
       .update({ payment_status: "paid" })
