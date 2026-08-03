@@ -93,6 +93,11 @@ function StartPage() {
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Users className="h-3 w-3" /> Recommended respondents: {t.recommended_respondents}
               </p>
+              {(t.min_required_responses ?? 0) > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  AI report unlocks after {t.min_required_responses} completed responses.
+                </p>
+              )}
               <div className="mt-auto pt-2">
                 <Button
                   disabled={busyId === t.id}
