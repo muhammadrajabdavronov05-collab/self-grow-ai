@@ -422,6 +422,20 @@ export const closeQuestionnaire = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { q, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
 
+    const minRequired = Math.max(0, (q as any).min_required_responses ?? 0);
+    if (minRequired > 0) {
+      const { count } = await supabaseAdmin
+        .from("responses")
+        .select("id", { count: "exact", head: true })
+        .eq("questionnaire_id", data.questionnaireId)
+        .eq("status", "completed");
+      if ((count ?? 0) < minRequired) {
+        throw new Error(
+          `This questionnaire needs at least ${minRequired} completed responses before the AI report can be generated (currently ${count ?? 0}).`,
+        );
+      }
+    }
+
     if (q.status !== "closed") {
       const { error: uErr } = await supabaseAdmin
         .from("questionnaires")
