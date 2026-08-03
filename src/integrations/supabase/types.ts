@@ -83,6 +83,7 @@ export type Database = {
           description: string | null
           enabled: boolean
           id: string
+          min_required_responses: number
           recommended_respondents: number
           sort_order: number
           title: string
@@ -94,6 +95,7 @@ export type Database = {
           description?: string | null
           enabled?: boolean
           id?: string
+          min_required_responses?: number
           recommended_respondents?: number
           sort_order?: number
           title: string
@@ -105,6 +107,7 @@ export type Database = {
           description?: string | null
           enabled?: boolean
           id?: string
+          min_required_responses?: number
           recommended_respondents?: number
           sort_order?: number
           title?: string
@@ -354,6 +357,7 @@ export type Database = {
           expires_at: string | null
           id: string
           invitation_target: number
+          min_required_responses: number
           payment_status: string
           public_template_id: string | null
           share_token: string
@@ -370,6 +374,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           invitation_target?: number
+          min_required_responses?: number
           payment_status?: string
           public_template_id?: string | null
           share_token: string
@@ -386,6 +391,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           invitation_target?: number
+          min_required_responses?: number
           payment_status?: string
           public_template_id?: string | null
           share_token?: string

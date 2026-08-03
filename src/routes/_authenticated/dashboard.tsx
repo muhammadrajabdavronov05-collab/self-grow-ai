@@ -157,6 +157,9 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: an
   const isClosed = q.status === "closed";
   const selfService = q.creation_method === "self_service";
   const locked = q.payment_status === "unpaid";
+  const minRequired = Math.max(0, q.min_required_responses ?? 0);
+  const reportUnlocked = minRequired === 0 || completed >= minRequired;
+  const minPercent = minRequired > 0 ? Math.min(100, Math.round((completed / minRequired) * 100)) : 0;
 
   return (
     <Card>
@@ -176,7 +179,13 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: an
             {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
           </div>
           <div className="flex flex-wrap gap-1">
-            {locked ? (
+            {!reportUnlocked ? (
+              isClosed ? (
+                <Button size="sm" variant="outline" onClick={onReopen}>
+                  <RefreshCw className="mr-2 h-4 w-4" /> Reopen
+                </Button>
+              ) : null
+            ) : locked ? (
               <>
                 <Button size="sm" onClick={onUnlock}>
                   <Lock className="mr-2 h-4 w-4" /> Unlock AI feedback
@@ -204,7 +213,24 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: an
           </div>
         </div>
 
-        {locked && (
+        {minRequired > 0 && (
+          <div className="rounded-lg border border-border bg-muted/40 p-3">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm text-muted-foreground">Responses received</span>
+              <span className="text-sm font-medium">
+                {completed} / {minRequired}
+              </span>
+            </div>
+            <Progress value={minPercent} className="h-2" />
+            <p className="mt-2 text-xs text-muted-foreground">
+              {reportUnlocked
+                ? `Minimum reached — your AI report options are now available.`
+                : `Waiting for more responses (${completed}/${minRequired} completed). Your AI report will become available after at least ${minRequired} completed anonymous responses.`}
+            </p>
+          </div>
+        )}
+
+        {locked && reportUnlocked && (
           <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             AI feedback and the PDF report for this questionnaire are locked until payment. Collecting responses and
             sharing your link stay free.

@@ -422,6 +422,20 @@ export const closeQuestionnaire = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { q, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
 
+    const minRequired = Math.max(0, (q as any).min_required_responses ?? 0);
+    if (minRequired > 0) {
+      const { count } = await supabaseAdmin
+        .from("responses")
+        .select("id", { count: "exact", head: true })
+        .eq("questionnaire_id", data.questionnaireId)
+        .eq("status", "completed");
+      if ((count ?? 0) < minRequired) {
+        throw new Error(
+          `This questionnaire needs at least ${minRequired} completed responses before the AI report can be generated (currently ${count ?? 0}).`,
+        );
+      }
+    }
+
     if (q.status !== "closed") {
       const { error: uErr } = await supabaseAdmin
         .from("questionnaires")
@@ -889,6 +903,7 @@ export const upsertPublicTemplate = createServerFn({ method: "POST" })
     title: string;
     description?: string | null;
     recommendedRespondents?: number;
+    minRequiredResponses?: number;
     enabled?: boolean;
     questionTemplateIds: string[];
   }) => d)
@@ -904,6 +919,7 @@ export const upsertPublicTemplate = createServerFn({ method: "POST" })
       title,
       description: data.description ?? null,
       recommended_respondents: Math.max(1, Math.floor(data.recommendedRespondents ?? 10)),
+      min_required_responses: Math.max(0, Math.floor(data.minRequiredResponses ?? 10)),
       enabled: data.enabled ?? true,
     };
     if (data.id) payload.id = data.id;
@@ -967,7 +983,7 @@ export const listAvailablePublicTemplates = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("public_questionnaire_templates")
-      .select("id, title, description, recommended_respondents, created_at")
+      .select("id, title, description, recommended_respondents, min_required_responses, created_at")
       .eq("enabled", true)
       .order("sort_order")
       .order("created_at", { ascending: false });
@@ -1013,6 +1029,7 @@ export const startSelfServiceQuestionnaire = createServerFn({ method: "POST" })
         public_template_id: tpl.id,
         payment_status: "unpaid",
         invitation_target: tpl.recommended_respondents ?? 0,
+        min_required_responses: Math.max(0, tpl.min_required_responses ?? 0),
       })
       .select()
       .single();
@@ -1033,6 +1050,19 @@ export const unlockAiFeedback = createServerFn({ method: "POST" })
   .inputValidator((d: { questionnaireId: string }) => d)
   .handler(async ({ data, context }) => {
     const { q, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
+    const minRequired = Math.max(0, (q as any).min_required_responses ?? 0);
+    if (minRequired > 0) {
+      const { count } = await supabaseAdmin
+        .from("responses")
+        .select("id", { count: "exact", head: true })
+        .eq("questionnaire_id", data.questionnaireId)
+        .eq("status", "completed");
+      if ((count ?? 0) < minRequired) {
+        throw new Error(
+          `AI feedback unlocks after at least ${minRequired} completed responses (currently ${count ?? 0}).`,
+        );
+      }
+    }
     const { error } = await supabaseAdmin
       .from("questionnaires")
       .update({ payment_status: "paid" })

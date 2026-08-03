@@ -74,6 +74,7 @@ function PublicTemplatesAdmin() {
                     <span className="text-xs text-muted-foreground">
                       recommended {t.recommended_respondents} respondents
                     </span>
+                    <Badge variant="outline">min {t.min_required_responses ?? 0} responses for report</Badge>
                   </div>
                   {t.description && (
                     <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>
@@ -136,6 +137,7 @@ function PublicTemplateDialog({ template, questionTemplates, onSaved }: {
   const [title, setTitle] = useState(template?.title ?? "");
   const [description, setDescription] = useState(template?.description ?? "");
   const [recommended, setRecommended] = useState(String(template?.recommended_respondents ?? 10));
+  const [minRequired, setMinRequired] = useState(String(template?.min_required_responses ?? 10));
   const [enabled, setEnabled] = useState<boolean>(template?.enabled ?? true);
   const [ids, setIds] = useState<Set<string>>(new Set(template?.question_template_ids ?? []));
   const [busy, setBusy] = useState(false);
@@ -169,6 +171,13 @@ function PublicTemplateDialog({ template, questionTemplates, onSaved }: {
             <div className="space-y-2">
               <Label>Recommended respondents</Label>
               <Input type="number" min={1} value={recommended} onChange={(e) => setRecommended(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Minimum required responses</Label>
+              <Input type="number" min={0} value={minRequired} onChange={(e) => setMinRequired(e.target.value)} />
+              <p className="text-xs text-muted-foreground">
+                The AI report stays locked until this many completed anonymous responses are collected.
+              </p>
             </div>
             <div className="flex items-end gap-2">
               <Switch checked={enabled} onCheckedChange={(v) => setEnabled(Boolean(v))} />
@@ -212,6 +221,7 @@ function PublicTemplateDialog({ template, questionTemplates, onSaved }: {
                     title,
                     description,
                     recommendedRespondents: Number(recommended) || 10,
+                    minRequiredResponses: Math.max(0, Number(minRequired) || 0),
                     enabled,
                     questionTemplateIds: Array.from(ids),
                   },
