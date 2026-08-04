@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,15 +9,15 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Copy, BarChart3, XCircle, RefreshCw, Lock, Rocket } from "lucide-react";
+import { Copy, BarChart3, XCircle, RefreshCw, Lock, Rocket, CreditCard } from "lucide-react";
 import {
   getMyRole,
   listMyQuestionnaires,
   closeQuestionnaire,
   reopenQuestionnaire,
   setInvitationTarget,
-  unlockAiFeedback,
 } from "@/lib/admin.functions";
+import { getPaymentSettings, startReportCheckout, confirmCheckout, listMyPayments } from "@/lib/payments.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Insight" }] }),
@@ -32,7 +32,10 @@ function Dashboard() {
   const close = useServerFn(closeQuestionnaire);
   const reopen = useServerFn(reopenQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
-  const unlock = useServerFn(unlockAiFeedback);
+  const startCheckout = useServerFn(startReportCheckout);
+  const confirm_ = useServerFn(confirmCheckout);
+  const fetchPaymentSettings = useServerFn(getPaymentSettings);
+  const fetchMyPayments = useServerFn(listMyPayments);
 
   const { data: roleData } = useQuery({
     queryKey: ["my-role", user.id],
@@ -47,6 +50,67 @@ function Dashboard() {
     refetchInterval: 10000,
   });
   const items = mine?.questionnaires ?? [];
+
+  const { data: pay } = useQuery({ queryKey: ["payment-settings"], queryFn: () => fetchPaymentSettings() });
+  const { data: myPayments } = useQuery({ queryKey: ["my-payments", user.id], queryFn: () => fetchMyPayments() });
+  const paymentsByQuestionnaire = new Map<string, any>();
+  for (const p of (myPayments?.payments ?? []) as any[]) {
+    if (!paymentsByQuestionnaire.has(p.questionnaire_id)) paymentsByQuestionnaire.set(p.questionnaire_id, p);
+  }
+  const priceLabel =
+    pay && pay.settings.payment_enabled && pay.settings.payment_required
+      ? `${pay.price.toFixed(2)} ${pay.settings.currency}`
+      : null;
+
+  // Handle the return from Stripe Checkout.
+  const handledRef = useRef(false);
+  useEffect(() => {
+    if (handledRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const state = params.get("checkout");
+    const sessionId = params.get("session_id");
+    if (!state || !sessionId) return;
+    handledRef.current = true;
+    window.history.replaceState({}, "", window.location.pathname);
+
+    (async () => {
+      if (state === "cancelled") {
+        toast.error("Payment cancelled. You can retry any time — your responses are safe.");
+        qc.invalidateQueries({ queryKey: ["my-payments", user.id] });
+        return;
+      }
+      const t = toast.loading("Verifying your payment and generating your AI report…");
+      try {
+        const res: any = await confirm_({ data: { sessionId } });
+        if (res?.status === "paid") toast.success("Payment confirmed — your AI report is ready.", { id: t });
+        else if (res?.status === "failed") toast.error("Payment failed. You can retry payment.", { id: t });
+        else toast.message("Payment is still processing. We'll unlock the report as soon as it clears.", { id: t });
+      } catch (e: any) {
+        toast.error(e?.message ?? "Could not verify payment", { id: t });
+      } finally {
+        qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
+        qc.invalidateQueries({ queryKey: ["my-payments", user.id] });
+      }
+    })();
+  }, [confirm_, qc, user.id]);
+
+  const goToCheckout = async (questionnaireId: string) => {
+    const t = toast.loading("Preparing checkout…");
+    try {
+      const res: any = await startCheckout({
+        data: { questionnaireId, origin: typeof window !== "undefined" ? window.location.origin : undefined },
+      });
+      if (res?.paid) {
+        toast.success("Your AI report is ready.", { id: t });
+        qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
+        return;
+      }
+      toast.dismiss(t);
+      window.location.href = res.url;
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to start checkout", { id: t });
+    }
+  };
 
   return (
     <div>
@@ -92,32 +156,32 @@ function Dashboard() {
             <MyQuestionnaireCard
               key={q.id}
               q={q}
+              priceLabel={priceLabel}
+              lastPayment={paymentsByQuestionnaire.get(q.id) ?? null}
               onClose={async () => {
-                if (!confirm("End this questionnaire? No new responses will be accepted and your AI report will be generated now.")) return;
-                const t = toast.loading("Ending and generating your AI report…");
-                try {
-                  const res: any = await close({ data: { questionnaireId: q.id } });
-                  if (res?.paymentRequired) {
-                    toast.success("Collection ended. Unlock AI feedback to generate your report.", { id: t });
-                  } else {
+                if (q.payment_status === "paid") {
+                  if (!window.confirm("End this questionnaire? No new responses will be accepted and your AI report will be generated now.")) return;
+                  const t = toast.loading("Ending and generating your AI report…");
+                  try {
+                    await close({ data: { questionnaireId: q.id } });
                     toast.success("Report is ready.", { id: t });
+                    qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
+                  } catch (e: any) {
+                    toast.error(e?.message ?? "Failed", { id: t });
                   }
-                  qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
-                } catch (e: any) {
-                  toast.error(e?.message ?? "Failed", { id: t });
+                  return;
                 }
+                if (
+                  !window.confirm(
+                    priceLabel
+                      ? `End this questionnaire and continue to secure checkout (${priceLabel}) to generate your AI report?`
+                      : "End this questionnaire and generate your AI report now?",
+                  )
+                )
+                  return;
+                await goToCheckout(q.id);
               }}
-              onUnlock={async () => {
-                if (!confirm("Unlock AI feedback for this questionnaire?")) return;
-                const t = toast.loading("Unlocking and generating your AI report…");
-                try {
-                  await unlock({ data: { questionnaireId: q.id } });
-                  toast.success("AI feedback unlocked.", { id: t });
-                  qc.invalidateQueries({ queryKey: ["my-questionnaires", user.id] });
-                } catch (e: any) {
-                  toast.error(e?.message ?? "Failed", { id: t });
-                }
-              }}
+              onCheckout={() => goToCheckout(q.id)}
               onReopen={async () => {
                 try {
                   await reopen({ data: { questionnaireId: q.id } });
@@ -143,7 +207,7 @@ function Dashboard() {
   );
 }
 
-function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: any) {
+function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onCheckout, priceLabel, lastPayment }: any) {
   const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
   const publicBase =
     (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, "") ||
@@ -160,6 +224,8 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: an
   const minRequired = Math.max(0, q.min_required_responses ?? 0);
   const reportUnlocked = minRequired === 0 || completed >= minRequired;
   const minPercent = minRequired > 0 ? Math.min(100, Math.round((completed / minRequired) * 100)) : 0;
+  const paymentFailed = lastPayment?.status === "failed" && locked;
+  const paymentPending = lastPayment?.status === "pending" && locked;
 
   return (
     <Card>
@@ -187,8 +253,13 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: an
               ) : null
             ) : locked ? (
               <>
-                <Button size="sm" onClick={onUnlock}>
-                  <Lock className="mr-2 h-4 w-4" /> Unlock AI feedback
+                <Button size="sm" onClick={onCheckout}>
+                  {priceLabel ? <CreditCard className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
+                  {paymentFailed
+                    ? "Retry payment"
+                    : priceLabel
+                      ? `Unlock AI report — ${priceLabel}`
+                      : "Unlock AI feedback"}
                 </Button>
                 {!isClosed && (
                   <Button size="sm" variant="destructive" onClick={onClose}>
@@ -231,10 +302,22 @@ function MyQuestionnaireCard({ q, onClose, onReopen, onSetTarget, onUnlock }: an
         )}
 
         {locked && reportUnlocked && (
-          <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            AI feedback and the PDF report for this questionnaire are locked until payment. Collecting responses and
-            sharing your link stay free.
-          </p>
+          <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            {paymentFailed ? (
+              <span className="text-destructive">
+                Your last payment didn't go through, so no report was generated. Your responses are safe — use “Retry
+                payment” whenever you're ready.
+              </span>
+            ) : paymentPending ? (
+              <>Payment started but not completed yet. You can finish or retry checkout at any time.</>
+            ) : (
+              <>
+                AI feedback and the PDF report for this questionnaire are locked
+                {priceLabel ? <> until payment ({priceLabel})</> : <> until unlocked</>}. Collecting responses and
+                sharing your link stay free.
+              </>
+            )}
+          </div>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
