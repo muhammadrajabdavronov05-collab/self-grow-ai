@@ -22,6 +22,7 @@ function AdminLayout() {
     { to: "/admin/templates", label: "Question Templates" },
     { to: "/admin/public-templates", label: "Public Templates" },
     { to: "/admin/questionnaires", label: "Questionnaires" },
+    { to: "/admin/payments", label: "Payment Settings" },
     { to: "/admin/users", label: "Users" },
   ];
   return (
