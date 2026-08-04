@@ -130,9 +130,13 @@ export const startReportCheckout = createServerFn({ method: "POST" })
 
     // No payment needed → unlock and generate the report immediately.
     if (!charge.required) {
-      const patch: Record<string, unknown> = { payment_status: "paid" };
+      const patch: {
+        payment_status: string;
+        status?: "closed";
+        closed_at?: string;
+      } = { payment_status: "paid" };
       if (q.status !== "closed") {
-        patch["status"] = "closed";
+        patch["status"] = "closed" as const;
         patch["closed_at"] = new Date().toISOString();
       }
       await supabaseAdmin.from("questionnaires").update(patch).eq("id", q.id);
