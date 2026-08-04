@@ -1044,12 +1044,20 @@ export const startSelfServiceQuestionnaire = createServerFn({ method: "POST" })
   });
 
 // Unlocks AI feedback for a questionnaire and generates the report.
-// NOTE: no payment provider is connected yet — this marks the questionnaire paid.
+// Admin-only override: normal users go through Stripe Checkout (see payments.functions.ts).
 export const unlockAiFeedback = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { questionnaireId: string }) => d)
   .handler(async ({ data, context }) => {
-    const { q, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
+    const { q, admin, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
+    // Payment bypass guard: when paid reports are active only admins may unlock without paying.
+    if (!admin) {
+      const { resolveCharge } = await import("./stripe.server");
+      const charge = await resolveCharge(supabaseAdmin, context.userId, q);
+      if (charge.required) {
+        throw new Error("Payment is required to unlock this AI report. Please complete checkout.");
+      }
+    }
     const minRequired = Math.max(0, (q as any).min_required_responses ?? 0);
     if (minRequired > 0) {
       const { count } = await supabaseAdmin

@@ -55,6 +55,104 @@ export type Database = {
           },
         ]
       }
+      payment_settings: {
+        Row: {
+          created_at: string
+          currency: string
+          discount_percent: number
+          free_reports: number
+          id: string
+          payment_enabled: boolean
+          payment_required: boolean
+          report_price: number
+          singleton: boolean
+          stripe_mode: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          discount_percent?: number
+          free_reports?: number
+          id?: string
+          payment_enabled?: boolean
+          payment_required?: boolean
+          report_price?: number
+          singleton?: boolean
+          stripe_mode?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          discount_percent?: number
+          free_reports?: number
+          id?: string
+          payment_enabled?: boolean
+          payment_required?: boolean
+          report_price?: number
+          singleton?: boolean
+          stripe_mode?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          id: string
+          meta: Json
+          paid_at: string | null
+          questionnaire_id: string
+          status: string
+          stripe_mode: string
+          stripe_payment_intent_id: string | null
+          stripe_session_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          currency?: string
+          id?: string
+          meta?: Json
+          paid_at?: string | null
+          questionnaire_id: string
+          status?: string
+          stripe_mode?: string
+          stripe_payment_intent_id?: string | null
+          stripe_session_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          meta?: Json
+          paid_at?: string | null
+          questionnaire_id?: string
+          status?: string
+          stripe_mode?: string
+          stripe_payment_intent_id?: string | null
+          stripe_session_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_questionnaire_id_fkey"
+            columns: ["questionnaire_id"]
+            isOneToOne: false
+            referencedRelation: "questionnaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
