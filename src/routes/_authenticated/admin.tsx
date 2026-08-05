@@ -24,6 +24,7 @@ function AdminLayout() {
     { to: "/admin/questionnaires", label: "Questionnaires" },
     { to: "/admin/payments", label: "Payment Settings" },
     { to: "/admin/users", label: "Users" },
+    { to: "/admin/developer", label: "Developer Tools" },
   ];
   return (
     <div>
