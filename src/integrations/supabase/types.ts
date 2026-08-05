@@ -55,6 +55,24 @@ export type Database = {
           },
         ]
       }
+      developer_settings: {
+        Row: {
+          id: number
+          simulator_enabled: boolean
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          simulator_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          simulator_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payment_settings: {
         Row: {
           created_at: string
