@@ -52,20 +52,34 @@ export async function resolveQuestionnaire(input: string) {
   const { data: q, error } = id
     ? await query.eq("id", id).maybeSingle()
     : await query.eq("share_token", token).maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(`Questionnaire lookup failed: ${error.message}`);
   if (!q) throw new Error("Questionnaire not found for that link or ID.");
   if (!q.share_token) throw new Error("This questionnaire has no share link.");
+  console.log("[simulator] questionnaire loaded", { id: q.id, status: q.status, title: q.title });
   return q as { id: string; title: string; status: string; share_token: string };
 }
 
 export async function loadQuestions(questionnaireId: string): Promise<SimQuestion[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await (supabaseAdmin as any)
+  const { data, error } = await (supabaseAdmin as any)
     .from("questionnaire_questions")
     .select("sort_order, questions(id, prompt, type, options)")
     .eq("questionnaire_id", questionnaireId)
     .order("sort_order");
-  return (data ?? []).map((r: any) => r.questions).filter(Boolean);
+  if (error) throw new Error(`Loading questions failed: ${error.message}`);
+  const rows = data ?? [];
+  const questions = rows.map((r: any) => r.questions).filter((q: any) => q && q.id);
+  console.log("[simulator] questions loaded", {
+    questionnaireId,
+    links: rows.length,
+    usable: questions.length,
+  });
+  if (rows.length > 0 && questions.length !== rows.length) {
+    console.warn("[simulator] some question records are missing or unreadable", {
+      missing: rows.length - questions.length,
+    });
+  }
+  return questions;
 }
 
 function ratingGuidance(rating: number) {
