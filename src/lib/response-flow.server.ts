@@ -61,7 +61,7 @@ export async function saveAnswer(opts: {
   responseId: string;
   sessionToken: string;
   questionId: string;
-  value: unknown;
+  value?: unknown;
 }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const resp = await loadOpenResponse(opts.responseId, opts.sessionToken);
