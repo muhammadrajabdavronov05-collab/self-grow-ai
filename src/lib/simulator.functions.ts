@@ -73,10 +73,17 @@ export const runSimulation = createServerFn({ method: "POST" })
           index: i,
           total: data.count,
         });
-        await submitSimulatedResponse({ origin, token: q.share_token, answers });
+        console.log("[simulator] respondent generated", {
+          index: i + 1,
+          answers: Object.keys(answers).length,
+        });
+        const responseId = await submitSimulatedResponse({ origin, token: q.share_token, answers });
+        console.log("[simulator] responseId returned", { index: i + 1, responseId });
         submitted += 1;
       } catch (e) {
-        errors.push(`Respondent ${i + 1}: ${(e as Error).message}`);
+        const message = (e as Error)?.message ?? String(e);
+        console.error("[simulator] respondent failed", { index: i + 1, message });
+        errors.push(`Respondent ${i + 1}: ${message}`);
       }
     }
 
