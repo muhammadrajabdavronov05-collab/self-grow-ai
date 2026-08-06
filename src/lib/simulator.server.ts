@@ -213,41 +213,42 @@ function coerce(q: SimQuestion, v: unknown) {
   return typeof v === "string" ? v : v == null ? "" : JSON.stringify(v);
 }
 
-// Step 3: submit through the existing public response endpoints (no bypass).
+// Step 3: submit through the exact same backend flow real anonymous users use
+// (shared response-flow module behind /api/public/response/*). No bypass.
 export async function submitSimulatedResponse(opts: {
   origin: string;
   token: string;
   answers: Record<string, unknown>;
 }) {
-  const post = async (path: string, body: unknown) => {
-    const res = await fetch(`${opts.origin}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const text = await res.text();
-    let json: any = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      /* non-JSON error body */
-    }
-    if (!res.ok || json?.error) {
-      throw new Error(json?.error ?? text ?? `Request to ${path} failed`);
-    }
-    return json;
-  };
+  const { startResponse, saveAnswer, submitResponse } = await import("./response-flow.server");
 
-  const started = await post("/api/public/response/start", { token: opts.token });
-  const { responseId, sessionToken } = started;
-  for (const [questionId, value] of Object.entries(opts.answers)) {
-    await post("/api/public/response/answer", {
-      responseId,
-      sessionToken,
-      questionId,
-      value,
-    });
+  const started = await startResponse(opts.token);
+  if (!started || typeof started.responseId !== "string" || !started.responseId) {
+    console.error("[simulator] start returned no responseId", started);
+    throw new Error("Could not create the response record (no responseId returned).");
   }
-  await post("/api/public/response/submit", { responseId, sessionToken });
-  return responseId as string;
+  const responseId = started.responseId;
+  const sessionToken = started.sessionToken;
+  if (!sessionToken) {
+    console.error("[simulator] start returned no sessionToken", started);
+    throw new Error("Could not create the response record (no session token returned).");
+  }
+  console.log("[simulator] response inserted", { responseId });
+
+  const entries = Object.entries(opts.answers);
+  let saved = 0;
+  for (const [questionId, value] of entries) {
+    try {
+      await saveAnswer({ responseId, sessionToken, questionId, value });
+      saved += 1;
+    } catch (e) {
+      console.error("[simulator] answer failed", { responseId, questionId, error: (e as Error).message });
+      throw new Error(`Answer for question ${questionId} failed: ${(e as Error).message}`);
+    }
+  }
+  console.log("[simulator] answers saved", { responseId, saved, total: entries.length });
+
+  await submitResponse(responseId, sessionToken);
+  console.log("[simulator] response completed", { responseId });
+  return responseId;
 }
