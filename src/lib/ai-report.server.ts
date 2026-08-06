@@ -1,6 +1,7 @@
 // Server-only aggregate report generator. Import lazily from server-fn handlers only.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callLovableAI } from "./ai-gateway.server";
+import { normalizeReportScores, validateReportScores } from "./score";
 
 const MODEL = "google/gemini-2.5-pro";
 
@@ -14,6 +15,21 @@ CORE RULES
 - Never simply average scores; interpret patterns.
 - Personalize every recommendation: WHY (linked to evidence), HOW to apply it daily, EXPECTED improvement.
 - Write in a professional, supportive, actionable tone. Rich but concise — favor tables/lists over long paragraphs.
+
+SCORING RULES (STRICT — violations make the report invalid)
+- EVERY score field ("core_competencies[].score", all "emotional_intelligence.*.score", "trust_reliability.score") MUST be an INTEGER between 0 and 100.
+- NEVER use a 1-10 scale. NEVER use decimals. NEVER use fractions or strings. A value like 9 means 9/100 (a critical weakness) — if you mean "exceptional", write 95.
+- The written explanation MUST match the numeric score, using this guide:
+  90-100 = Exceptional
+  75-89  = Strong
+  60-74  = Average
+  40-59  = Needs Improvement
+  20-39  = Weak
+  0-19   = Critical Weakness
+- If an explanation says "Exceptional" / "Outstanding", the score MUST be >= 90.
+- If an explanation says "Critical" / "Critically underdeveloped", the score MUST be < 20.
+- If an explanation says "Strong", the score MUST be >= 75. If it says "Weak" or "Poor", the score MUST be <= 39.
+- Before returning, re-read every score and its explanation and confirm they fall in the same band.
 
 OUTPUT
 Return STRICT JSON only (no markdown, no code fences, no prose outside the JSON). Match this schema EXACTLY. All arrays should have 3-8 items unless noted. Use empty arrays / empty strings when evidence is missing rather than fabricating.
@@ -152,23 +168,48 @@ ${blocks.join("\n\n")}
 
 Now produce the full premium executive report as STRICT JSON matching the schema exactly. Ground every conclusion in the answers above. Where evidence is thin or contradictory, say so honestly rather than fabricating. Return JSON only.`;
 
-  const raw = await callLovableAI({
-    system: SYSTEM_PROMPT,
-    user: userPrompt,
-    jsonMode: true,
-    model: MODEL,
-  });
-
-  let parsed: any;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    const cleaned = raw
-      .replace(/^```json\s*/i, "")
-      .replace(/^```\s*/i, "")
-      .replace(/```\s*$/i, "");
-    parsed = JSON.parse(cleaned);
+  function parseJson(raw: string) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      const cleaned = raw
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```\s*$/i, "");
+      return JSON.parse(cleaned);
+    }
   }
+
+  // Generate, validate scores, and regenerate (up to 2 retries) when the model
+  // returns out-of-range / non-integer / 1-10-scale scores or wording that
+  // contradicts the number.
+  let parsed: any = null;
+  let lastIssues: string[] = [];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const correction =
+      attempt === 0
+        ? ""
+        : `\n\nYOUR PREVIOUS ATTEMPT WAS REJECTED for invalid scoring:\n${lastIssues
+            .map((i) => `- ${i}`)
+            .join("\n")}\nRegenerate the FULL report. Every score must be an integer 0-100 on the 100-point scale and must match its explanation's band.`;
+    const raw = await callLovableAI({
+      system: SYSTEM_PROMPT,
+      user: userPrompt + correction,
+      jsonMode: true,
+      model: MODEL,
+    });
+    const candidate = parseJson(raw);
+    const issues = validateReportScores(candidate);
+    console.log(`[ai-report] attempt ${attempt + 1}: ${issues.length} score issue(s)`);
+    if (issues.length === 0) {
+      parsed = candidate;
+      break;
+    }
+    lastIssues = issues.map((i) => `${i.path}: ${i.issue}`);
+    parsed = candidate; // keep last as fallback
+  }
+  // Final safety net: normalize any remaining odd values to integers 0-100.
+  parsed = normalizeReportScores(parsed);
 
   const { error: insertErr } = await supabaseAdmin
     .from("aggregate_reports")

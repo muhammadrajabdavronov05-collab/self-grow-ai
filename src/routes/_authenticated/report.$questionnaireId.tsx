@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { normalizeScore, bandForScore } from "@/lib/score";
 import { useRef, useState } from "react";
 import {
   Download, RefreshCw, ArrowLeft, Sparkles, Target, TrendingUp, TrendingDown,
@@ -215,8 +216,11 @@ function EvidenceLine({ text }: { text?: string }) {
 
 function PremiumReport({ printRef, ai, title, responseCount, closedAt }: any) {
   const today = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
-  const comps: any[] = Array.isArray(ai.core_competencies) ? ai.core_competencies : [];
-  const radarData = comps.map((c) => ({ name: c.name, score: Number(c.score) || 0 }));
+  const comps: any[] = (Array.isArray(ai.core_competencies) ? ai.core_competencies : []).map((c: any) => ({
+    ...c,
+    score: normalizeScore(c?.score),
+  }));
+  const radarData = comps.map((c) => ({ name: c.name, score: c.score }));
 
   const toc = [
     "Executive Summary","Personality Snapshot","Core Competencies","Strengths","Weaknesses",
@@ -300,9 +304,9 @@ function PremiumReport({ printRef, ai, title, responseCount, closedAt }: any) {
                   <div key={i}>
                     <div className="mb-1 flex justify-between text-sm">
                       <span className="font-medium">{c.name}</span>
-                      <span className="text-muted-foreground tabular-nums">{c.score}/100</span>
+                      <span className="text-muted-foreground tabular-nums">{c.score}/100 · {bandForScore(c.score)}</span>
                     </div>
-                    <Progress value={Number(c.score) || 0} className="h-2" />
+                    <Progress value={c.score} className="h-2" />
                     {c.interpretation && <p className="mt-1 text-xs text-muted-foreground">{c.interpretation}</p>}
                   </div>
                 ))}
@@ -437,13 +441,14 @@ function PremiumReport({ printRef, ai, title, responseCount, closedAt }: any) {
               {["self_awareness","self_regulation","motivation","empathy","social_skill"].map((k) => {
                 const v = ai.emotional_intelligence?.[k];
                 if (!v) return null;
+                const score = normalizeScore(v.score);
                 return (
                   <div key={k} className="rounded-lg border p-3">
                     <div className="flex items-center justify-between text-sm">
                       <span className="font-medium capitalize">{k.replace(/_/g, " ")}</span>
-                      <span className="tabular-nums text-muted-foreground">{v.score}/100</span>
+                      <span className="tabular-nums text-muted-foreground">{score}/100</span>
                     </div>
-                    <Progress value={Number(v.score) || 0} className="mt-2 h-1.5" />
+                    <Progress value={score} className="mt-2 h-1.5" />
                     {v.note && <p className="mt-2 text-xs text-neutral-700">{v.note}</p>}
                   </div>
                 );
@@ -464,8 +469,8 @@ function PremiumReport({ printRef, ai, title, responseCount, closedAt }: any) {
         {ai.trust_reliability && (
           <Section num={15} icon={ShieldCheck} title="Trust & Reliability">
             <div className="flex items-center gap-4">
-              <div className="text-3xl font-semibold tabular-nums">{ai.trust_reliability.score ?? "—"}<span className="text-base text-muted-foreground">/100</span></div>
-              <div className="flex-1"><Progress value={Number(ai.trust_reliability.score) || 0} className="h-2" /></div>
+              <div className="text-3xl font-semibold tabular-nums">{normalizeScore(ai.trust_reliability.score)}<span className="text-base text-muted-foreground">/100</span></div>
+              <div className="flex-1"><Progress value={normalizeScore(ai.trust_reliability.score)} className="h-2" /></div>
             </div>
             <P>{ai.trust_reliability.summary}</P>
             {Array.isArray(ai.trust_reliability.signals) && (
