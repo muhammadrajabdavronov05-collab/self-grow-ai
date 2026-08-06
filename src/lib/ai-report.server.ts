@@ -168,23 +168,48 @@ ${blocks.join("\n\n")}
 
 Now produce the full premium executive report as STRICT JSON matching the schema exactly. Ground every conclusion in the answers above. Where evidence is thin or contradictory, say so honestly rather than fabricating. Return JSON only.`;
 
-  const raw = await callLovableAI({
-    system: SYSTEM_PROMPT,
-    user: userPrompt,
-    jsonMode: true,
-    model: MODEL,
-  });
-
-  let parsed: any;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    const cleaned = raw
-      .replace(/^```json\s*/i, "")
-      .replace(/^```\s*/i, "")
-      .replace(/```\s*$/i, "");
-    parsed = JSON.parse(cleaned);
+  function parseJson(raw: string) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      const cleaned = raw
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```\s*$/i, "");
+      return JSON.parse(cleaned);
+    }
   }
+
+  // Generate, validate scores, and regenerate (up to 2 retries) when the model
+  // returns out-of-range / non-integer / 1-10-scale scores or wording that
+  // contradicts the number.
+  let parsed: any = null;
+  let lastIssues: string[] = [];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const correction =
+      attempt === 0
+        ? ""
+        : `\n\nYOUR PREVIOUS ATTEMPT WAS REJECTED for invalid scoring:\n${lastIssues
+            .map((i) => `- ${i}`)
+            .join("\n")}\nRegenerate the FULL report. Every score must be an integer 0-100 on the 100-point scale and must match its explanation's band.`;
+    const raw = await callLovableAI({
+      system: SYSTEM_PROMPT,
+      user: userPrompt + correction,
+      jsonMode: true,
+      model: MODEL,
+    });
+    const candidate = parseJson(raw);
+    const issues = validateReportScores(candidate);
+    console.log(`[ai-report] attempt ${attempt + 1}: ${issues.length} score issue(s)`);
+    if (issues.length === 0) {
+      parsed = candidate;
+      break;
+    }
+    lastIssues = issues.map((i) => `${i.path}: ${i.issue}`);
+    parsed = candidate; // keep last as fallback
+  }
+  // Final safety net: normalize any remaining odd values to integers 0-100.
+  parsed = normalizeReportScores(parsed);
 
   const { error: insertErr } = await supabaseAdmin
     .from("aggregate_reports")
