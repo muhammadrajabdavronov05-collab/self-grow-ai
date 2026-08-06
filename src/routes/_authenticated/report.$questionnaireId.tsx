@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { normalizeScore, bandForScore } from "@/lib/score";
 import { useRef, useState } from "react";
 import {
   Download, RefreshCw, ArrowLeft, Sparkles, Target, TrendingUp, TrendingDown,
