@@ -1,6 +1,7 @@
 // Server-only aggregate report generator. Import lazily from server-fn handlers only.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { callLovableAI } from "./ai-gateway.server";
+import { normalizeReportScores, validateReportScores } from "./score";
 
 const MODEL = "google/gemini-2.5-pro";
 
@@ -14,6 +15,21 @@ CORE RULES
 - Never simply average scores; interpret patterns.
 - Personalize every recommendation: WHY (linked to evidence), HOW to apply it daily, EXPECTED improvement.
 - Write in a professional, supportive, actionable tone. Rich but concise — favor tables/lists over long paragraphs.
+
+SCORING RULES (STRICT — violations make the report invalid)
+- EVERY score field ("core_competencies[].score", all "emotional_intelligence.*.score", "trust_reliability.score") MUST be an INTEGER between 0 and 100.
+- NEVER use a 1-10 scale. NEVER use decimals. NEVER use fractions or strings. A value like 9 means 9/100 (a critical weakness) — if you mean "exceptional", write 95.
+- The written explanation MUST match the numeric score, using this guide:
+  90-100 = Exceptional
+  75-89  = Strong
+  60-74  = Average
+  40-59  = Needs Improvement
+  20-39  = Weak
+  0-19   = Critical Weakness
+- If an explanation says "Exceptional" / "Outstanding", the score MUST be >= 90.
+- If an explanation says "Critical" / "Critically underdeveloped", the score MUST be < 20.
+- If an explanation says "Strong", the score MUST be >= 75. If it says "Weak" or "Poor", the score MUST be <= 39.
+- Before returning, re-read every score and its explanation and confirm they fall in the same band.
 
 OUTPUT
 Return STRICT JSON only (no markdown, no code fences, no prose outside the JSON). Match this schema EXACTLY. All arrays should have 3-8 items unless noted. Use empty arrays / empty strings when evidence is missing rather than fabricating.
