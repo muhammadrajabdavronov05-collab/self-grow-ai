@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { toast } from "sonner";
 import { getMyRole } from "@/lib/admin.functions";
 import { useServerFn } from "@tanstack/react-start";
+import { ForgotPassword } from "@/components/forgot-password";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
@@ -31,7 +32,8 @@ async function routeByRole(
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
+  const [ready, setReady] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -39,6 +41,7 @@ function AuthPage() {
   const getRole = useServerFn(getMyRole);
 
   useEffect(() => {
+    setReady(true);
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) routeByRole(getRole, navigate);
     });
@@ -101,14 +104,15 @@ function AuthPage() {
             <div className="h-6 w-6 rounded-md bg-primary" />
             <span className="font-semibold">Insight</span>
           </Link>
-          <CardTitle>{mode === "signin" ? "Welcome back" : "Create your account"}</CardTitle>
+          <CardTitle>{mode === "forgot" ? "Forgot your password?" : mode === "signin" ? "Welcome back" : "Create your account"}</CardTitle>
           <CardDescription>
-            {mode === "signin"
+            {mode === "forgot" ? "Recover access to your Insight account." : mode === "signin"
               ? "Administrators and account holders sign in here."
               : "Create an account to build and share anonymous questionnaires."}
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {mode === "forgot" ? <ForgotPassword initialEmail={email} onBack={() => setMode("signin")} /> : <>
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && (
               <div className="space-y-2">
@@ -124,7 +128,8 @@ function AuthPage() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" value={password} minLength={6} onChange={(e) => setPassword(e.target.value)} required />
             </div>
-            <Button type="submit" className="w-full" disabled={busy}>
+            {mode === "signin" && <button type="button" className="text-sm font-medium underline-offset-4 hover:underline" disabled={busy || !ready} onClick={() => { setPassword(""); setMode("forgot"); }}>Forgot password?</button>}
+            <Button type="submit" className="w-full" disabled={busy || !ready}>
               {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
             </Button>
           </form>
@@ -139,6 +144,7 @@ function AuthPage() {
               </>
             )}
           </div>
+          </>}
         </CardContent>
       </Card>
     </div>

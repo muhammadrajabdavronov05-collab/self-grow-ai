@@ -56,6 +56,7 @@ function AuthedShell() {
                 Admin
               </Link>
             )}
+            <Link to="/profile" className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground">Profile</Link>
             <span className="mx-2 hidden text-sm text-muted-foreground md:inline">{user.email}</span>
             <Button variant="ghost" size="sm" onClick={signOut}>Sign out</Button>
           </nav>

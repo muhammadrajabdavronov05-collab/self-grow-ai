@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { setPasswordRecoveryUser } from "@/lib/password-security";
 
 function NotFoundComponent() {
   return (
@@ -122,7 +123,13 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" && session) {
+        setPasswordRecoveryUser(session.user.id);
+        if (window.location.pathname !== "/reset-password") router.navigate({ to: "/reset-password", replace: true });
+        return;
+      }
+      if (event === "SIGNED_OUT") setPasswordRecoveryUser(null);
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
