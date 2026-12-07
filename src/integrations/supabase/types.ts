@@ -10,13 +10,13 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
       aggregate_reports: {
         Row: {
-          ai_json: Json
+          ai_json: NonNullable<Json>
           created_at: string
           creator_id: string
           model: string | null
@@ -25,8 +25,9 @@ export type Database = {
           summary: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          ai_json: Json
+          ai_json: NonNullable<Json>
           created_at?: string
           creator_id: string
           model?: string | null
@@ -36,7 +37,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          ai_json?: Json
+          ai_json?: NonNullable<Json>
           created_at?: string
           creator_id?: string
           model?: string | null
@@ -61,6 +62,7 @@ export type Database = {
           simulator_enabled: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           simulator_enabled?: boolean
@@ -87,6 +89,7 @@ export type Database = {
           stripe_mode: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -121,7 +124,7 @@ export type Database = {
           created_at: string
           currency: string
           id: string
-          meta: Json
+          meta: NonNullable<Json>
           paid_at: string | null
           questionnaire_id: string
           status: string
@@ -131,12 +134,13 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
           currency?: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           paid_at?: string | null
           questionnaire_id: string
           status?: string
@@ -151,7 +155,7 @@ export type Database = {
           created_at?: string
           currency?: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           paid_at?: string | null
           questionnaire_id?: string
           status?: string
@@ -178,6 +182,7 @@ export type Database = {
           full_name: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -205,6 +210,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -239,6 +245,7 @@ export type Database = {
           sort_order: number
           template_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -278,6 +285,7 @@ export type Database = {
           name: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -303,6 +311,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -329,6 +338,7 @@ export type Database = {
           sort_order: number
           template_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -368,6 +378,7 @@ export type Database = {
           sort_order: number
           template_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -408,6 +419,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -433,6 +445,7 @@ export type Database = {
           questionnaire_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           question_id: string
@@ -480,6 +493,7 @@ export type Database = {
           status: Database["public"]["Enums"]["questionnaire_status"]
           title: string
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           closed_at?: string | null
@@ -530,18 +544,19 @@ export type Database = {
           created_at: string
           enabled: boolean
           id: string
-          options: Json
+          options: NonNullable<Json>
           pack_id: string | null
           prompt: string
           sort_order: number
           type: Database["public"]["Enums"]["question_type"]
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           created_at?: string
           enabled?: boolean
           id?: string
-          options?: Json
+          options?: NonNullable<Json>
           pack_id?: string | null
           prompt: string
           sort_order?: number
@@ -552,7 +567,7 @@ export type Database = {
           created_at?: string
           enabled?: boolean
           id?: string
-          options?: Json
+          options?: NonNullable<Json>
           pack_id?: string | null
           prompt?: string
           sort_order?: number
@@ -583,6 +598,7 @@ export type Database = {
           updated_at: string
           value: Json | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           question_id: string
@@ -620,18 +636,19 @@ export type Database = {
           created_at: string
           creator_id: string
           id: string
-          meta: Json
+          meta: NonNullable<Json>
           questionnaire_id: string
           session_token: string
           started_at: string
           status: Database["public"]["Enums"]["response_status"]
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
           creator_id: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           questionnaire_id: string
           session_token: string
           started_at?: string
@@ -642,7 +659,7 @@ export type Database = {
           created_at?: string
           creator_id?: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           questionnaire_id?: string
           session_token?: string
           started_at?: string
@@ -665,6 +682,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -720,12 +738,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -749,11 +767,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -774,11 +792,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -799,11 +817,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -816,11 +834,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
