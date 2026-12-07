@@ -11,3 +11,4 @@
 
 - Questionnaire managers generate reports through `closeQuestionnaire`, which enforces completed-response minimums without a payment gate; this keeps assigned and self-service report access consistent.
 - Legacy payment tables and status columns are deprecated and must not be used by application code, preserving historical records without restoring checkout.
+- Internal question templates and their pack/question links are admin-only; direct question reads are scoped to owned or assigned questionnaires, and public-template links require an enabled parent. Public catalogue and anonymous share-token flows use their existing scoped server helpers so internal bank access is not required.
