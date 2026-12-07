@@ -1,0 +1,1 @@
+DROP POLICY "payment settings read auth" ON public.payment_settings;
