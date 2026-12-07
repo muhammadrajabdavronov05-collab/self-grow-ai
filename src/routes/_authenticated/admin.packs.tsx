@@ -24,6 +24,8 @@ export const Route = createFileRoute("/_authenticated/admin/packs")({
       { name: "description", content: "Group assessment questions into reusable packs so the question bank stays organised and easy to browse." },
       { property: "og:title", content: "Question Packs — Insight Admin" },
       { property: "og:description", content: "Group assessment questions into reusable packs." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PacksAdmin,

@@ -20,6 +20,14 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
+  head: () => ({ meta: [
+    { title: "User Management — Insight Admin" },
+    { name: "description", content: "Manage registered Insight users and their assessment activity." },
+    { property: "og:title", content: "User Management — Insight Admin" },
+    { property: "og:description", content: "Manage registered Insight users and their assessment activity." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: UsersAdmin,
 });
 

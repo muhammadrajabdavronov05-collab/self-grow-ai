@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Questionnaire managers generate reports through `closeQuestionnaire`, which enforces completed-response minimums without a payment gate; this keeps assigned and self-service report access consistent.
+- Legacy payment tables and status columns are deprecated and must not be used by application code, preserving historical records without restoring checkout.

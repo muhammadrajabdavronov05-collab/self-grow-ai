@@ -9,52 +9,45 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as QTokenRouteImport } from './routes/q.$token'
-import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedStartRouteImport } from './routes/_authenticated/start'
+import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
-import { Route as AuthenticatedReportQuestionnaireIdRouteImport } from './routes/_authenticated/report.$questionnaireId'
-import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
-import { Route as AuthenticatedAdminTemplatesRouteImport } from './routes/_authenticated/admin.templates'
-import { Route as AuthenticatedAdminQuestionsRouteImport } from './routes/_authenticated/admin.questions'
-import { Route as AuthenticatedAdminQuestionnairesRouteImport } from './routes/_authenticated/admin.questionnaires'
-import { Route as AuthenticatedAdminPublicTemplatesRouteImport } from './routes/_authenticated/admin.public-templates'
-import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin.payments'
-import { Route as AuthenticatedAdminPacksRouteImport } from './routes/_authenticated/admin.packs'
-import { Route as AuthenticatedAdminDeveloperRouteImport } from './routes/_authenticated/admin.developer'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin.categories'
-import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe.webhook'
-import { Route as ApiPublicResponseSubmitRouteImport } from './routes/api/public/response.submit'
-import { Route as ApiPublicResponseStartRouteImport } from './routes/api/public/response.start'
-import { Route as ApiPublicResponseAnswerRouteImport } from './routes/api/public/response.answer'
+import { Route as AuthenticatedAdminDeveloperRouteImport } from './routes/_authenticated/admin.developer'
+import { Route as AuthenticatedAdminPacksRouteImport } from './routes/_authenticated/admin.packs'
+import { Route as AuthenticatedAdminPublicTemplatesRouteImport } from './routes/_authenticated/admin.public-templates'
+import { Route as AuthenticatedAdminQuestionnairesRouteImport } from './routes/_authenticated/admin.questionnaires'
+import { Route as AuthenticatedAdminQuestionsRouteImport } from './routes/_authenticated/admin.questions'
+import { Route as AuthenticatedAdminTemplatesRouteImport } from './routes/_authenticated/admin.templates'
+import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
+import { Route as AuthenticatedReportQuestionnaireIdRouteImport } from './routes/_authenticated/report.$questionnaireId'
 import { Route as ApiPublicQTokenRouteImport } from './routes/api/public/q.$token'
+import { Route as ApiPublicResponseAnswerRouteImport } from './routes/api/public/response.answer'
+import { Route as ApiPublicResponseStartRouteImport } from './routes/api/public/response.start'
+import { Route as ApiPublicResponseSubmitRouteImport } from './routes/api/public/response.submit'
 
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const QTokenRoute = QTokenRouteImport.update({
-  id: '/q/$token',
-  path: '/q/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
-  id: '/start',
-  path: '/start',
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -62,37 +55,42 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const AuthenticatedStartRoute = AuthenticatedStartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const QTokenRoute = QTokenRouteImport.update({
+  id: '/q/$token',
+  path: '/q/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedReportQuestionnaireIdRoute =
-  AuthenticatedReportQuestionnaireIdRouteImport.update({
-    id: '/report/$questionnaireId',
-    path: '/report/$questionnaireId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
-const AuthenticatedAdminTemplatesRoute =
-  AuthenticatedAdminTemplatesRouteImport.update({
-    id: '/templates',
-    path: '/templates',
+const AuthenticatedAdminCategoriesRoute =
+  AuthenticatedAdminCategoriesRouteImport.update({
+    id: '/categories',
+    path: '/categories',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminQuestionsRoute =
-  AuthenticatedAdminQuestionsRouteImport.update({
-    id: '/questions',
-    path: '/questions',
+const AuthenticatedAdminDeveloperRoute =
+  AuthenticatedAdminDeveloperRouteImport.update({
+    id: '/developer',
+    path: '/developer',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminPacksRoute = AuthenticatedAdminPacksRouteImport.update({
+  id: '/packs',
+  path: '/packs',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminPublicTemplatesRoute =
+  AuthenticatedAdminPublicTemplatesRouteImport.update({
+    id: '/public-templates',
+    path: '/public-templates',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminQuestionnairesRoute =
@@ -101,48 +99,32 @@ const AuthenticatedAdminQuestionnairesRoute =
     path: '/questionnaires',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminPublicTemplatesRoute =
-  AuthenticatedAdminPublicTemplatesRouteImport.update({
-    id: '/public-templates',
-    path: '/public-templates',
+const AuthenticatedAdminQuestionsRoute =
+  AuthenticatedAdminQuestionsRouteImport.update({
+    id: '/questions',
+    path: '/questions',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminPaymentsRoute =
-  AuthenticatedAdminPaymentsRouteImport.update({
-    id: '/payments',
-    path: '/payments',
+const AuthenticatedAdminTemplatesRoute =
+  AuthenticatedAdminTemplatesRouteImport.update({
+    id: '/templates',
+    path: '/templates',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminPacksRoute = AuthenticatedAdminPacksRouteImport.update({
-  id: '/packs',
-  path: '/packs',
+const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedAdminDeveloperRoute =
-  AuthenticatedAdminDeveloperRouteImport.update({
-    id: '/developer',
-    path: '/developer',
-    getParentRoute: () => AuthenticatedAdminRoute,
+const AuthenticatedReportQuestionnaireIdRoute =
+  AuthenticatedReportQuestionnaireIdRouteImport.update({
+    id: '/report/$questionnaireId',
+    path: '/report/$questionnaireId',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAdminCategoriesRoute =
-  AuthenticatedAdminCategoriesRouteImport.update({
-    id: '/categories',
-    path: '/categories',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
-  id: '/api/public/stripe/webhook',
-  path: '/api/public/stripe/webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicResponseSubmitRoute = ApiPublicResponseSubmitRouteImport.update({
-  id: '/api/public/response/submit',
-  path: '/api/public/response/submit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicResponseStartRoute = ApiPublicResponseStartRouteImport.update({
-  id: '/api/public/response/start',
-  path: '/api/public/response/start',
+const ApiPublicQTokenRoute = ApiPublicQTokenRouteImport.update({
+  id: '/api/public/q/$token',
+  path: '/api/public/q/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicResponseAnswerRoute = ApiPublicResponseAnswerRouteImport.update({
@@ -150,9 +132,14 @@ const ApiPublicResponseAnswerRoute = ApiPublicResponseAnswerRouteImport.update({
   path: '/api/public/response/answer',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicQTokenRoute = ApiPublicQTokenRouteImport.update({
-  id: '/api/public/q/$token',
-  path: '/api/public/q/$token',
+const ApiPublicResponseStartRoute = ApiPublicResponseStartRouteImport.update({
+  id: '/api/public/response/start',
+  path: '/api/public/response/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicResponseSubmitRoute = ApiPublicResponseSubmitRouteImport.update({
+  id: '/api/public/response/submit',
+  path: '/api/public/response/submit',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -166,7 +153,6 @@ export interface FileRoutesByFullPath {
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/developer': typeof AuthenticatedAdminDeveloperRoute
   '/admin/packs': typeof AuthenticatedAdminPacksRoute
-  '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/public-templates': typeof AuthenticatedAdminPublicTemplatesRoute
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
@@ -178,7 +164,6 @@ export interface FileRoutesByFullPath {
   '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
   '/api/public/response/start': typeof ApiPublicResponseStartRoute
   '/api/public/response/submit': typeof ApiPublicResponseSubmitRoute
-  '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -189,7 +174,6 @@ export interface FileRoutesByTo {
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/developer': typeof AuthenticatedAdminDeveloperRoute
   '/admin/packs': typeof AuthenticatedAdminPacksRoute
-  '/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin/public-templates': typeof AuthenticatedAdminPublicTemplatesRoute
   '/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/admin/questions': typeof AuthenticatedAdminQuestionsRoute
@@ -201,7 +185,6 @@ export interface FileRoutesByTo {
   '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
   '/api/public/response/start': typeof ApiPublicResponseStartRoute
   '/api/public/response/submit': typeof ApiPublicResponseSubmitRoute
-  '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -215,7 +198,6 @@ export interface FileRoutesById {
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/_authenticated/admin/developer': typeof AuthenticatedAdminDeveloperRoute
   '/_authenticated/admin/packs': typeof AuthenticatedAdminPacksRoute
-  '/_authenticated/admin/payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin/public-templates': typeof AuthenticatedAdminPublicTemplatesRoute
   '/_authenticated/admin/questionnaires': typeof AuthenticatedAdminQuestionnairesRoute
   '/_authenticated/admin/questions': typeof AuthenticatedAdminQuestionsRoute
@@ -227,7 +209,6 @@ export interface FileRoutesById {
   '/api/public/response/answer': typeof ApiPublicResponseAnswerRoute
   '/api/public/response/start': typeof ApiPublicResponseStartRoute
   '/api/public/response/submit': typeof ApiPublicResponseSubmitRoute
-  '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -241,7 +222,6 @@ export interface FileRouteTypes {
     | '/admin/categories'
     | '/admin/developer'
     | '/admin/packs'
-    | '/admin/payments'
     | '/admin/public-templates'
     | '/admin/questionnaires'
     | '/admin/questions'
@@ -253,7 +233,6 @@ export interface FileRouteTypes {
     | '/api/public/response/answer'
     | '/api/public/response/start'
     | '/api/public/response/submit'
-    | '/api/public/stripe/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -264,7 +243,6 @@ export interface FileRouteTypes {
     | '/admin/categories'
     | '/admin/developer'
     | '/admin/packs'
-    | '/admin/payments'
     | '/admin/public-templates'
     | '/admin/questionnaires'
     | '/admin/questions'
@@ -276,7 +254,6 @@ export interface FileRouteTypes {
     | '/api/public/response/answer'
     | '/api/public/response/start'
     | '/api/public/response/submit'
-    | '/api/public/stripe/webhook'
   id:
     | '__root__'
     | '/'
@@ -289,7 +266,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/categories'
     | '/_authenticated/admin/developer'
     | '/_authenticated/admin/packs'
-    | '/_authenticated/admin/payments'
     | '/_authenticated/admin/public-templates'
     | '/_authenticated/admin/questionnaires'
     | '/_authenticated/admin/questions'
@@ -301,7 +277,6 @@ export interface FileRouteTypes {
     | '/api/public/response/answer'
     | '/api/public/response/start'
     | '/api/public/response/submit'
-    | '/api/public/stripe/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -313,16 +288,15 @@ export interface RootRouteChildren {
   ApiPublicResponseAnswerRoute: typeof ApiPublicResponseAnswerRoute
   ApiPublicResponseStartRoute: typeof ApiPublicResponseStartRoute
   ApiPublicResponseSubmitRoute: typeof ApiPublicResponseSubmitRoute
-  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -332,25 +306,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/q/$token': {
-      id: '/q/$token'
-      path: '/q/$token'
-      fullPath: '/q/$token'
-      preLoaderRoute: typeof QTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/start': {
-      id: '/_authenticated/start'
-      path: '/start'
-      fullPath: '/start'
-      preLoaderRoute: typeof AuthenticatedStartRouteImport
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -360,81 +327,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+    '/_authenticated/start': {
+      id: '/_authenticated/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof AuthenticatedStartRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/q/$token': {
+      id: '/q/$token'
+      path: '/q/$token'
+      fullPath: '/q/$token'
+      preLoaderRoute: typeof QTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/report/$questionnaireId': {
-      id: '/_authenticated/report/$questionnaireId'
-      path: '/report/$questionnaireId'
-      fullPath: '/report/$questionnaireId'
-      preLoaderRoute: typeof AuthenticatedReportQuestionnaireIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/admin/users': {
-      id: '/_authenticated/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/templates': {
-      id: '/_authenticated/admin/templates'
-      path: '/templates'
-      fullPath: '/admin/templates'
-      preLoaderRoute: typeof AuthenticatedAdminTemplatesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/questions': {
-      id: '/_authenticated/admin/questions'
-      path: '/questions'
-      fullPath: '/admin/questions'
-      preLoaderRoute: typeof AuthenticatedAdminQuestionsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/questionnaires': {
-      id: '/_authenticated/admin/questionnaires'
-      path: '/questionnaires'
-      fullPath: '/admin/questionnaires'
-      preLoaderRoute: typeof AuthenticatedAdminQuestionnairesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/public-templates': {
-      id: '/_authenticated/admin/public-templates'
-      path: '/public-templates'
-      fullPath: '/admin/public-templates'
-      preLoaderRoute: typeof AuthenticatedAdminPublicTemplatesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/payments': {
-      id: '/_authenticated/admin/payments'
-      path: '/payments'
-      fullPath: '/admin/payments'
-      preLoaderRoute: typeof AuthenticatedAdminPaymentsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/packs': {
-      id: '/_authenticated/admin/packs'
-      path: '/packs'
-      fullPath: '/admin/packs'
-      preLoaderRoute: typeof AuthenticatedAdminPacksRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/developer': {
-      id: '/_authenticated/admin/developer'
-      path: '/developer'
-      fullPath: '/admin/developer'
-      preLoaderRoute: typeof AuthenticatedAdminDeveloperRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/categories': {
@@ -444,25 +355,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminCategoriesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/api/public/stripe/webhook': {
-      id: '/api/public/stripe/webhook'
-      path: '/api/public/stripe/webhook'
-      fullPath: '/api/public/stripe/webhook'
-      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/admin/developer': {
+      id: '/_authenticated/admin/developer'
+      path: '/developer'
+      fullPath: '/admin/developer'
+      preLoaderRoute: typeof AuthenticatedAdminDeveloperRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/api/public/response/submit': {
-      id: '/api/public/response/submit'
-      path: '/api/public/response/submit'
-      fullPath: '/api/public/response/submit'
-      preLoaderRoute: typeof ApiPublicResponseSubmitRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/admin/packs': {
+      id: '/_authenticated/admin/packs'
+      path: '/packs'
+      fullPath: '/admin/packs'
+      preLoaderRoute: typeof AuthenticatedAdminPacksRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/api/public/response/start': {
-      id: '/api/public/response/start'
-      path: '/api/public/response/start'
-      fullPath: '/api/public/response/start'
-      preLoaderRoute: typeof ApiPublicResponseStartRouteImport
+    '/_authenticated/admin/public-templates': {
+      id: '/_authenticated/admin/public-templates'
+      path: '/public-templates'
+      fullPath: '/admin/public-templates'
+      preLoaderRoute: typeof AuthenticatedAdminPublicTemplatesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/questionnaires': {
+      id: '/_authenticated/admin/questionnaires'
+      path: '/questionnaires'
+      fullPath: '/admin/questionnaires'
+      preLoaderRoute: typeof AuthenticatedAdminQuestionnairesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/questions': {
+      id: '/_authenticated/admin/questions'
+      path: '/questions'
+      fullPath: '/admin/questions'
+      preLoaderRoute: typeof AuthenticatedAdminQuestionsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/templates': {
+      id: '/_authenticated/admin/templates'
+      path: '/templates'
+      fullPath: '/admin/templates'
+      preLoaderRoute: typeof AuthenticatedAdminTemplatesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/users': {
+      id: '/_authenticated/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/report/$questionnaireId': {
+      id: '/_authenticated/report/$questionnaireId'
+      path: '/report/$questionnaireId'
+      fullPath: '/report/$questionnaireId'
+      preLoaderRoute: typeof AuthenticatedReportQuestionnaireIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/q/$token': {
+      id: '/api/public/q/$token'
+      path: '/api/public/q/$token'
+      fullPath: '/api/public/q/$token'
+      preLoaderRoute: typeof ApiPublicQTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/response/answer': {
@@ -472,11 +425,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicResponseAnswerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/q/$token': {
-      id: '/api/public/q/$token'
-      path: '/api/public/q/$token'
-      fullPath: '/api/public/q/$token'
-      preLoaderRoute: typeof ApiPublicQTokenRouteImport
+    '/api/public/response/start': {
+      id: '/api/public/response/start'
+      path: '/api/public/response/start'
+      fullPath: '/api/public/response/start'
+      preLoaderRoute: typeof ApiPublicResponseStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/response/submit': {
+      id: '/api/public/response/submit'
+      path: '/api/public/response/submit'
+      fullPath: '/api/public/response/submit'
+      preLoaderRoute: typeof ApiPublicResponseSubmitRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -486,7 +446,6 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
   AuthenticatedAdminDeveloperRoute: typeof AuthenticatedAdminDeveloperRoute
   AuthenticatedAdminPacksRoute: typeof AuthenticatedAdminPacksRoute
-  AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
   AuthenticatedAdminPublicTemplatesRoute: typeof AuthenticatedAdminPublicTemplatesRoute
   AuthenticatedAdminQuestionnairesRoute: typeof AuthenticatedAdminQuestionnairesRoute
   AuthenticatedAdminQuestionsRoute: typeof AuthenticatedAdminQuestionsRoute
@@ -499,7 +458,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
   AuthenticatedAdminDeveloperRoute: AuthenticatedAdminDeveloperRoute,
   AuthenticatedAdminPacksRoute: AuthenticatedAdminPacksRoute,
-  AuthenticatedAdminPaymentsRoute: AuthenticatedAdminPaymentsRoute,
   AuthenticatedAdminPublicTemplatesRoute:
     AuthenticatedAdminPublicTemplatesRoute,
   AuthenticatedAdminQuestionnairesRoute: AuthenticatedAdminQuestionnairesRoute,
@@ -539,7 +497,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicResponseAnswerRoute: ApiPublicResponseAnswerRoute,
   ApiPublicResponseStartRoute: ApiPublicResponseStartRoute,
   ApiPublicResponseSubmitRoute: ApiPublicResponseSubmitRoute,
-  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

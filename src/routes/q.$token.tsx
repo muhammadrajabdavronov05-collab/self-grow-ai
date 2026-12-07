@@ -13,12 +13,15 @@ import { Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/q/$token")({
   ssr: false,
-  head: () => ({
-    meta: [
-      { title: "Anonymous Assessment — Insight" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  head: () => ({ meta: [
+    { title: "Anonymous Assessment — Insight" },
+    { name: "description", content: "Complete an anonymous Insight behavioral assessment." },
+    { property: "og:title", content: "Anonymous Assessment — Insight" },
+    { property: "og:description", content: "Complete an anonymous Insight behavioral assessment." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: PublicQuestionnaire,
 });
 

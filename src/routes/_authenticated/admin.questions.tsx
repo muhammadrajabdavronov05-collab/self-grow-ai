@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/admin/questions")({
       { name: "description", content: "Create and edit assessment questions. Ungrouped questions appear here until you file them into a question pack." },
       { property: "og:title", content: "Question Bank — Insight Admin" },
       { property: "og:description", content: "Create and edit assessment questions in the Insight question bank." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: QuestionsAdmin,

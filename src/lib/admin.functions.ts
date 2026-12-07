@@ -30,7 +30,7 @@ async function requireQuestionnaireManager(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: q, error } = await supabaseAdmin
     .from("questionnaires")
-    .select("id, created_by, assigned_to, status, payment_status, creation_method")
+    .select("id, created_by, assigned_to, status, min_required_responses, creation_method")
     .eq("id", questionnaireId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -444,11 +444,6 @@ export const closeQuestionnaire = createServerFn({ method: "POST" })
       if (uErr) throw new Error(uErr.message);
     }
 
-    // Self-service questionnaires need AI feedback unlocked before analysis runs.
-    if (q.payment_status === "unpaid") {
-      return { ok: true, paymentRequired: true as const };
-    }
-
     const { generateAggregateReport } = await import("./ai-report.server");
     try {
       await generateAggregateReport(data.questionnaireId);
@@ -459,7 +454,7 @@ export const closeQuestionnaire = createServerFn({ method: "POST" })
           (e instanceof Error ? e.message : String(e)),
       );
     }
-    return { ok: true, paymentRequired: false as const };
+    return { ok: true };
   });
 
 export const reopenQuestionnaire = createServerFn({ method: "POST" })
@@ -1027,7 +1022,6 @@ export const startSelfServiceQuestionnaire = createServerFn({ method: "POST" })
         share_token,
         creation_method: "self_service",
         public_template_id: tpl.id,
-        payment_status: "unpaid",
         invitation_target: tpl.recommended_respondents ?? 0,
         min_required_responses: Math.max(0, tpl.min_required_responses ?? 0),
       })
@@ -1041,52 +1035,4 @@ export const startSelfServiceQuestionnaire = createServerFn({ method: "POST" })
     if (linkErr) throw new Error(linkErr.message);
 
     return { questionnaire: q, questionCount: questionIds.length };
-  });
-
-// Unlocks AI feedback for a questionnaire and generates the report.
-// Admin-only override: normal users go through Stripe Checkout (see payments.functions.ts).
-export const unlockAiFeedback = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { questionnaireId: string }) => d)
-  .handler(async ({ data, context }) => {
-    const { q, admin, supabaseAdmin } = await requireQuestionnaireManager(context, data.questionnaireId);
-    // Payment bypass guard: when paid reports are active only admins may unlock without paying.
-    if (!admin) {
-      const { resolveCharge } = await import("./stripe.server");
-      const charge = await resolveCharge(supabaseAdmin, context.userId, q);
-      if (charge.required) {
-        throw new Error("Payment is required to unlock this AI report. Please complete checkout.");
-      }
-    }
-    const minRequired = Math.max(0, (q as any).min_required_responses ?? 0);
-    if (minRequired > 0) {
-      const { count } = await supabaseAdmin
-        .from("responses")
-        .select("id", { count: "exact", head: true })
-        .eq("questionnaire_id", data.questionnaireId)
-        .eq("status", "completed");
-      if ((count ?? 0) < minRequired) {
-        throw new Error(
-          `AI feedback unlocks after at least ${minRequired} completed responses (currently ${count ?? 0}).`,
-        );
-      }
-    }
-    const { error } = await supabaseAdmin
-      .from("questionnaires")
-      .update({ payment_status: "paid" })
-      .eq("id", data.questionnaireId);
-    if (error) throw new Error(error.message);
-
-    if (q.status === "closed") {
-      const { data: existing } = await supabaseAdmin
-        .from("aggregate_reports")
-        .select("questionnaire_id")
-        .eq("questionnaire_id", data.questionnaireId)
-        .maybeSingle();
-      if (!existing) {
-        const { generateAggregateReport } = await import("./ai-report.server");
-        await generateAggregateReport(data.questionnaireId);
-      }
-    }
-    return { ok: true };
   });

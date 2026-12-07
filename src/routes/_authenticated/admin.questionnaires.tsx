@@ -11,7 +11,6 @@ import {
   setInvitationTarget,
   searchUsers,
   listTemplates,
-  unlockAiFeedback,
 } from "@/lib/admin.functions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,9 +26,17 @@ import {
 import { useState } from "react";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { Copy, BarChart3, XCircle, RefreshCw, Trash2, Lock } from "lucide-react";
+import { Copy, BarChart3, XCircle, RefreshCw, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/questionnaires")({
+  head: () => ({ meta: [
+    { title: "Questionnaires — Insight Admin" },
+    { name: "description", content: "Assign questionnaires, monitor response requirements, and generate aggregate AI reports." },
+    { property: "og:title", content: "Questionnaires — Insight Admin" },
+    { property: "og:description", content: "Assign questionnaires, monitor response requirements, and generate aggregate AI reports." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: QuestionnairesAdmin,
 });
 
@@ -43,7 +50,6 @@ function QuestionnairesAdmin() {
   const del = useServerFn(deleteQuestionnaire);
   const setTarget = useServerFn(setInvitationTarget);
   const search = useServerFn(searchUsers);
-  const unlock = useServerFn(unlockAiFeedback);
   const fetchTemplates = useServerFn(listTemplates);
 
   const { data: qData } = useQuery({
@@ -334,13 +340,8 @@ function QuestionnairesAdmin() {
               if (!confirm("Close this questionnaire? No new responses will be accepted and AI analysis will run now.")) return;
               const t = toast.loading("Closing and generating AI report…");
               try {
-                const res: any = await close({ data: { questionnaireId: q.id } });
-                toast.success(
-                  res?.paymentRequired
-                    ? "Closed. AI feedback is locked until the owner unlocks it."
-                    : "Closed. Report is ready.",
-                  { id: t },
-                );
+                await close({ data: { questionnaireId: q.id } });
+                toast.success("Closed. Report is ready.", { id: t });
                 qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
               } catch (e: any) {
                 toast.error(e?.message ?? "Failed to close", { id: t });
@@ -360,16 +361,6 @@ function QuestionnairesAdmin() {
               await setTarget({ data: { questionnaireId: q.id, target } });
               qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
             }}
-            onUnlock={async () => {
-              const t = toast.loading("Unlocking AI feedback…");
-              try {
-                await unlock({ data: { questionnaireId: q.id } });
-                toast.success("Unlocked.", { id: t });
-                qc.invalidateQueries({ queryKey: ["admin-questionnaires"] });
-              } catch (e: any) {
-                toast.error(e?.message ?? "Failed", { id: t });
-              }
-            }}
           />
         ))}
         {filtered.length === 0 && (
@@ -380,7 +371,7 @@ function QuestionnairesAdmin() {
   );
 }
 
-function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlock }: any) {
+function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget }: any) {
   const [targetInput, setTargetInput] = useState(String(q.invitation_target ?? 0));
   const publicBase =
     (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)?.replace(/\/$/, "") ||
@@ -392,7 +383,6 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlo
   const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
   const isClosed = q.status === "closed";
   const selfService = q.creation_method === "self_service";
-  const locked = q.payment_status === "unpaid";
   const minRequired = Math.max(0, q.min_required_responses ?? 0);
   const reportUnlocked = minRequired === 0 || completed >= minRequired;
   const assignee = q.assignee;
@@ -410,7 +400,6 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlo
               <Badge variant={isClosed ? "secondary" : "default"}>{q.status}</Badge>
               <Badge variant="outline">{selfService ? "Self-service" : "Admin"}</Badge>
               {q.public_template_title && <Badge variant="outline">{q.public_template_title}</Badge>}
-              {locked && <Badge variant="secondary">AI locked</Badge>}
               {minRequired > 0 && (
                 <Badge variant={reportUnlocked ? "default" : "secondary"}>
                   Report {reportUnlocked ? "available" : "locked"} · {completed}/{minRequired}
@@ -425,11 +414,6 @@ function QuestionnaireCard({ q, onClose, onReopen, onDelete, onSetTarget, onUnlo
             {q.description && <p className="mt-1 text-sm text-muted-foreground">{q.description}</p>}
           </div>
           <div className="flex flex-wrap gap-1">
-            {locked && (
-              <Button size="sm" variant="outline" onClick={onUnlock}>
-                <Lock className="mr-2 h-4 w-4" /> Unlock AI
-              </Button>
-            )}
             {isClosed ? (
               <>
                 <Link to="/report/$questionnaireId" params={{ questionnaireId: q.id }}>

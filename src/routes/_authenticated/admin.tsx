@@ -3,7 +3,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMyRole } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin — Insight" }] }),
+  head: () => ({ meta: [
+    { title: "Administration — Insight" },
+    { name: "description", content: "Manage behavioral assessment questions, templates, questionnaires, and users." },
+    { property: "og:title", content: "Administration — Insight" },
+    { property: "og:description", content: "Manage behavioral assessment questions, templates, questionnaires, and users." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
@@ -22,7 +29,6 @@ function AdminLayout() {
     { to: "/admin/templates", label: "Question Templates" },
     { to: "/admin/public-templates", label: "Public Templates" },
     { to: "/admin/questionnaires", label: "Questionnaires" },
-    { to: "/admin/payments", label: "Payment Settings" },
     { to: "/admin/users", label: "Users" },
     { to: "/admin/developer", label: "Developer Tools" },
   ];

@@ -1,5 +1,5 @@
 # Payment removal
-- [ ] Remove payment UI, checkout functions, and Stripe webhook.
-- [ ] Remove report payment gates while preserving completed-response minimums.
-- [ ] Retire payment storage and remove Stripe credentials.
-- [ ] Test report access and verify the signed-in experience.
+- [x] Remove payment UI, checkout functions, and Stripe webhook.
+- [x] Remove report payment gates while preserving completed-response minimums.
+- [x] Retire payment storage and remove Stripe credentials.
+- [x] Test report access and verify signed-in payment removal (no questionnaires exist for a live report-generation check).

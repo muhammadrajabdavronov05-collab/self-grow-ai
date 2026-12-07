@@ -23,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/admin/templates")({
       { name: "description", content: "Build reusable questionnaire templates from question packs and individual questions to publish assessments in seconds." },
       { property: "og:title", content: "Question Templates — Insight Admin" },
       { property: "og:description", content: "Reusable questionnaire blueprints built from question packs." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: TemplatesAdmin,

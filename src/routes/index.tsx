@@ -3,6 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
+  head: () => ({ meta: [
+    { title: "Insight — AI Behavioral Assessments" },
+    { name: "description", content: "Explore behavioral insights, anonymous questionnaires, and personalized AI reports with Insight." },
+    { property: "og:title", content: "Insight — AI Behavioral Assessments" },
+    { property: "og:description", content: "Explore behavioral insights, anonymous questionnaires, and personalized AI reports with Insight." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Index,
 });
 

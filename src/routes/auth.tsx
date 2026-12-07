@@ -10,7 +10,14 @@ import { getMyRole } from "@/lib/admin.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Sign in — Insight" }] }),
+  head: () => ({ meta: [
+    { title: "Sign in — Insight" },
+    { name: "description", content: "Sign in or create an Insight account to manage behavioral assessments." },
+    { property: "og:title", content: "Sign in — Insight" },
+    { property: "og:description", content: "Sign in or create an Insight account to manage behavioral assessments." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: AuthPage,
 });
 

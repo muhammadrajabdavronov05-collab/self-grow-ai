@@ -23,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/admin/categories")({
       { name: "description", content: "Create, rename and safely delete question categories used across the assessment question bank." },
       { property: "og:title", content: "Question Categories — Insight Admin" },
       { property: "og:description", content: "Organise the assessment question bank into categories." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: CategoriesAdmin,

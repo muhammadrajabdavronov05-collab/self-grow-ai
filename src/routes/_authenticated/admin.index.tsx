@@ -5,6 +5,14 @@ import { adminStats } from "@/lib/admin.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
+  head: () => ({ meta: [
+    { title: "Admin Overview — Insight" },
+    { name: "description", content: "Track questionnaires, completed anonymous responses, and AI reports." },
+    { property: "og:title", content: "Admin Overview — Insight" },
+    { property: "og:description", content: "Track questionnaires, completed anonymous responses, and AI reports." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Overview,
 });
 

@@ -31,7 +31,14 @@ const confColor = (c?: string) =>
   : "bg-muted text-muted-foreground";
 
 export const Route = createFileRoute("/_authenticated/report/$questionnaireId")({
-  head: () => ({ meta: [{ title: "Aggregate report — Insight" }] }),
+  head: () => ({ meta: [
+    { title: "Aggregate Report — Insight" },
+    { name: "description", content: "View behavioral scores, personalized insights, and development plans in your AI report." },
+    { property: "og:title", content: "Aggregate Report — Insight" },
+    { property: "og:description", content: "View behavioral scores, personalized insights, and development plans in your AI report." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ReportPage,
 });
 

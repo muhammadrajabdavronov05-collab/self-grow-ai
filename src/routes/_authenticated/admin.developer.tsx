@@ -18,7 +18,14 @@ import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/admin/developer")({
-  head: () => ({ meta: [{ title: "Developer Tools — Insight" }] }),
+  head: () => ({ meta: [
+    { title: "Developer Tools — Insight" },
+    { name: "description", content: "Internal administrator tools for testing Insight questionnaires." },
+    { property: "og:title", content: "Developer Tools — Insight" },
+    { property: "og:description", content: "Internal administrator tools for testing Insight questionnaires." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: DeveloperTools,
 });
 
