@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { isPasswordRecoveryUser, resetRecoveredPassword } from "@/lib/password-security";
+import { getPasswordRecoveryUser, subscribePasswordRecovery, isPasswordRecoveryUser, resetRecoveredPassword } from "@/lib/password-security";
 import { ForgotPassword } from "@/components/forgot-password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,8 +27,10 @@ function ResetPasswordPage() {
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const recoveryUserId = useSyncExternalStore(subscribePasswordRecovery, getPasswordRecoveryUser, () => null);
 
   useEffect(() => {
+    if (state === "done") return;
     let active = true;
     // The SDK validates type=recovery hash tokens and emits PASSWORD_RECOVERY.
     // The root subscriber records that verified recovery, including after hash removal.
@@ -43,7 +45,7 @@ function ResetPasswordPage() {
       if (recoveryLink && !verifiedRecovery) setError("Your reset link has expired or is invalid. Request a new link.");
     }).catch(() => { if (active) setState("invalid"); });
     return () => { active = false; };
-  }, []);
+  }, [recoveryUserId, state]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -51,8 +53,8 @@ function ResetPasswordPage() {
     try {
       await resetRecoveredPassword(supabase.auth, password, confirmation);
       setPassword(""); setConfirmation("");
-      await supabase.auth.signOut({ scope: "local" });
       setState("done");
+      await supabase.auth.signOut({ scope: "local" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn’t reset your password. Please try again.");
     } finally { setBusy(false); }

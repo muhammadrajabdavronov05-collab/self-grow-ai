@@ -2,9 +2,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Recovery authorization is transient: a normal signed-in session is not enough.
 let recoveryUserId: string | null = null;
+const recoveryListeners = new Set<() => void>();
 export function setPasswordRecoveryUser(userId: string | null) {
   recoveryUserId = userId;
+  recoveryListeners.forEach((listener) => listener());
 }
+export function subscribePasswordRecovery(listener: () => void) {
+  recoveryListeners.add(listener);
+  return () => { recoveryListeners.delete(listener); };
+}
+export function getPasswordRecoveryUser() { return recoveryUserId; }
 export function isPasswordRecoveryUser(userId: string) {
   return recoveryUserId === userId;
 }
